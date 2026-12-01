@@ -22,6 +22,7 @@ npm run lint
 - `/explore` — searchable demo helper directory
 - `/dashboard` — sample student dashboard
 - `/profile` — sample student profile
+- `/students/:studentId` — individual helper profiles such as `/students/maya`
 - `/about` — CampusConnect mission and skill-exchange overview
 - `/auth` — login and registration forms on the same route
 
@@ -30,6 +31,8 @@ npm run lint
 ## Frontend-only preview
 
 Student profiles and activity are sample data in `src/data/demoData.js`. Search, category filters, route navigation, password visibility, and form validation work in the browser. Account creation, login, profile editing, and messaging are not connected to a backend; submitted account details are not sent or stored.
+
+Selecting a helper opens `/students/:studentId`. Each profile is looked up by its demo ID from the `helpers` array; unknown IDs show a 404 page. `/profile` stays reserved for the current user's own demo profile.
 
 ## Deploy to GitHub Pages
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useMatch } from 'react-router-dom'
 import Icon from './Icon.jsx'
 
 const links = [
@@ -20,6 +20,7 @@ function Brand({ inverse = false }) {
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const studentProfileMatch = useMatch('/students/:studentId')
 
   function closeMenu() {
     setMenuOpen(false)
@@ -47,10 +48,20 @@ function Header() {
           <div className="primary-nav__links">
             <NavLink to="/" end onClick={closeMenu}>Home</NavLink>
             {links.map((link) => (
-              <NavLink key={link.to} to={link.to} onClick={closeMenu}>{link.label}</NavLink>
+              <NavLink
+                key={link.to}
+                to={link.to}
+                className={({ isActive }) => (isActive || (link.to === '/explore' && studentProfileMatch) ? 'active' : undefined)}
+                onClick={closeMenu}
+              >
+                {link.label}
+              </NavLink>
             ))}
           </div>
           <div className="primary-nav__actions">
+            <Link className="button button--outline button--compact" to="/auth" onClick={closeMenu}>
+              Log in
+            </Link>
             <Link className="button button--primary button--compact" to="/auth" onClick={closeMenu}>
               Get started <Icon name="arrow" size={15} />
             </Link>
@@ -81,7 +92,7 @@ function Footer() {
         </div>
       </div>
       <div className="site-footer__bottom content-width">
-        <span>© {new Date().getFullYear()} CampusConnect · ISMAIL SIDDIQUEE — Student of AIUB</span>
+        <span>© {new Date().getFullYear()} CampusConnect · AIUB student community</span>
         <span>Give Help. Get Help. Grow Together.</span>
       </div>
     </footer>

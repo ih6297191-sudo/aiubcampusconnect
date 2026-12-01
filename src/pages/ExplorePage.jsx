@@ -10,7 +10,7 @@ function HelperCard({ helper }) {
   return (
     <Link
       className="helper-profile-link"
-      to="/profile"
+      to={`/students/${helper.id}`}
       aria-label={`View ${helper.name}'s student profile`}
     >
       <article className="helper-profile-card">

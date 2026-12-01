@@ -83,7 +83,7 @@ export default function DashboardPage() {
                 <div className="suggested-person" key={helper.id}>
                   <Avatar initials={helper.initials} tone={helper.tone} />
                   <div><strong>{helper.name}</strong><span>{helper.skills[0]}</span></div>
-                  <Link to="/profile" aria-label={`View ${helper.name}'s profile`}><Icon name="chevron" size={16} /></Link>
+                  <Link to={`/students/${helper.id}`} aria-label={`View ${helper.name}'s profile`}><Icon name="chevron" size={16} /></Link>
                 </div>
               ))}
             </div>

@@ -63,7 +63,12 @@ export default function HomePage() {
             <div className="preview-search"><Icon name="search" size={16} /> Find a skill to learn <span>⌕</span></div>
             <div className="preview-label">A FEW STUDENTS TO GET YOU STARTED</div>
             {previewHelpers.map((helper) => (
-              <div className="preview-helper" key={helper.id}>
+              <Link
+                className="preview-helper"
+                key={helper.id}
+                to={`/students/${helper.id}`}
+                aria-label={`View ${helper.name}'s student profile`}
+              >
                 <Avatar initials={helper.initials} tone={helper.tone} />
                 <div className="preview-helper__info">
                   <strong>{helper.name}</strong>
@@ -71,7 +76,7 @@ export default function HomePage() {
                   <div>{helper.skills.slice(0, 2).map((skill) => <SkillTag key={skill}>{skill}</SkillTag>)}</div>
                 </div>
                 <Icon name="chevron" size={17} />
-              </div>
+              </Link>
             ))}
             <Link className="preview-link" to="/explore">Explore the student directory <Icon name="arrowUpRight" size={15} /></Link>
             <div className="preview-note"><Icon name="sparkles" size={16} /><span><strong>Small swaps, real growth.</strong><br />A little help goes a long way.</span></div>
