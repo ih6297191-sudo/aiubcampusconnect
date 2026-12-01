@@ -1,8 +1,21 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
+import { useFirebaseAuth } from '../auth/useFirebaseAuth.js'
 
 const initialForm = { name: '', email: '', password: '', confirmPassword: '' }
+
+function getAuthErrorMessage(error) {
+  const messages = {
+    'auth/email-already-in-use': 'An account already uses this email address. Try logging in.',
+    'auth/invalid-credential': 'The email or password is incorrect.',
+    'auth/invalid-email': 'Enter a valid email address.',
+    'auth/network-request-failed': 'Could not reach Firebase. Check that the emulator is running and try again.',
+    'auth/too-many-requests': 'Too many attempts. Wait a little and try again.',
+    'auth/weak-password': 'Choose a stronger password.',
+  }
+  return messages[error.code] || `Firebase authentication failed: ${error.message}`
+}
 
 function validateForm(form, mode) {
   const errors = {}
@@ -71,6 +84,9 @@ export default function AuthPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [notice, setNotice] = useState('')
+  const [noticeType, setNoticeType] = useState('success')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { authError, isFirebaseConfigured, firebaseConfigError, register, signIn } = useFirebaseAuth()
   const isRegister = mode === 'register'
 
   function updateField(event) {
@@ -79,15 +95,17 @@ export default function AuthPage() {
     setForm((current) => ({ ...current, [key]: value }))
     setErrors((current) => ({ ...current, [key]: '' }))
     setNotice('')
+    setNoticeType('success')
   }
 
   function switchMode(nextMode) {
     setMode(nextMode)
     setErrors({})
     setNotice('')
+    setNoticeType('success')
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     const nextErrors = validateForm(form, mode)
     setErrors(nextErrors)
@@ -95,11 +113,38 @@ export default function AuthPage() {
 
     if (Object.keys(nextErrors).length > 0) return
 
-    setNotice(
-      isRegister
-        ? 'Your details look good. Account creation is a frontend preview and nothing has been sent or saved.'
-        : 'Your details look good. Sign-in is a frontend preview and no account service is connected.',
-    )
+    if (firebaseConfigError) {
+      setNotice(firebaseConfigError)
+      setNoticeType('error')
+      return
+    }
+
+    if (!isFirebaseConfigured) {
+      setNotice(
+        isRegister
+          ? 'Your details look good. Account creation is a frontend preview and nothing has been sent or saved.'
+          : 'Your details look good. Sign-in is a frontend preview and no account service is connected.',
+      )
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      if (isRegister) {
+        await register(form.email.trim(), form.password, form.name.trim())
+        setNotice('Account created. Check your AIUB email for the verification link.')
+      } else {
+        const user = await signIn(form.email.trim(), form.password)
+        setNotice(user.emailVerified
+          ? 'You are signed in. Firebase-backed student features will be available in a later phase.'
+          : 'You are signed in, but verify your email before using Firebase-backed student features.')
+      }
+    } catch (error) {
+      setNotice(getAuthErrorMessage(error))
+      setNoticeType('error')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const passwordSuffix = (visible, toggle) => ({
@@ -115,6 +160,8 @@ export default function AuthPage() {
       </button>
     ),
   })
+  const displayedNotice = authError || notice
+  const displayedNoticeType = authError ? 'error' : noticeType
 
   return (
     <main className="auth-page">
@@ -195,8 +242,15 @@ export default function AuthPage() {
                   suffix={passwordSuffix(showConfirmPassword, () => setShowConfirmPassword((visible) => !visible))}
                 />
               )}
-              {notice && <p className="auth-form-notice" role="status"><Icon name="check" size={16} />{notice}</p>}
-              <button className="button button--primary auth-submit" type="submit">
+              {displayedNotice && (
+                <p
+                  className={`auth-form-notice${displayedNoticeType === 'error' ? ' auth-form-notice--error' : ''}`}
+                  role={displayedNoticeType === 'error' ? 'alert' : 'status'}
+                >
+                  <Icon name={displayedNoticeType === 'error' ? 'close' : 'check'} size={16} />{displayedNotice}
+                </p>
+              )}
+              <button className="button button--primary auth-submit" type="submit" disabled={isSubmitting}>
                 {isRegister ? 'Create student account' : 'Log in'} <Icon name="arrow" size={17} />
               </button>
             </form>

@@ -30,9 +30,33 @@ npm run lint
 
 ## Frontend-only preview
 
-Student profiles and activity are sample data in `src/data/demoData.js`. Search, category filters, route navigation, password visibility, and form validation work in the browser. Account creation, login, profile editing, and messaging are not connected to a backend; submitted account details are not sent or stored.
+Student profiles and activity remain sample data in `src/data/demoData.js`. Search, category filters, route navigation, password visibility, and form validation work in the browser. When Firebase is not configured, account creation and login remain a clearly labeled preview. When Firebase is configured, the existing auth form can create accounts and sign users in; this phase does not write student profiles to Firestore.
 
 Selecting a helper opens `/students/:studentId`. Each profile is looked up by its demo ID from the `helpers` array; unknown IDs show a 404 page. `/profile` stays reserved for the current user's own demo profile.
+
+## Firebase foundation (local only)
+
+No Firebase project is selected for production. The checked-in Firebase alias uses the emulator-only project ID `demo-campusconnect`.
+
+1. Install dependencies with `npm install`.
+2. Copy `.env.example` to `.env.local`. The example values are placeholders for local emulators, not a real Firebase project.
+3. Run `npm run test:rules`. This command starts the Firestore emulator for the tests and shuts it down afterward.
+4. For interactive testing, run `npm run emulators` in one terminal and `npm run dev` in another. The auth form connects to the local Authentication emulator when configured.
+
+The Emulator Suite UI is available at `http://127.0.0.1:4000`; Firestore uses port `8081` to avoid the common `8080` conflict. Do not copy real credentials or a service-account key into `.env.local`. Vite Firebase web configuration is public client configuration, not a server secret.
+
+`firestore.rules` denies access by default, restricts student profile fields, and reserves administrative writes for future trusted server operations. `functions/` is an inert scaffold: it exports no callable or HTTP functions in this phase. No Firebase Console project setup, production deployment, billing change, or admin-role grant has been performed.
+
+### First-admin bootstrap (future phase; not performed)
+
+There is no admin user or bootstrap script in Phase 1. When the admin backend is ready, an authorized project owner should:
+
+1. Confirm the production project ID and enable MFA on the operator account.
+2. Create and verify the intended admin's Firebase Authentication account through the approved institutional process.
+3. Use a reviewed, one-time server-side bootstrap tool from a trusted environment authenticated with Google Cloud Application Default Credentials and least-privilege IAM. The tool must check the exact production project and target UID, set the custom claim, create the active `adminUsers/{uid}` record, and record the bootstrap event.
+4. Verify access, then remove or disable the one-time bootstrap tool. Never grant a role from the browser, through a public callable endpoint, or by committing credentials.
+
+The bootstrap tool will be implemented and reviewed only in a later approved phase. To revoke access, a trusted server-side operation must deactivate the admin record, remove the custom claim, and revoke refresh tokens.
 
 ## Deploy to GitHub Pages
 

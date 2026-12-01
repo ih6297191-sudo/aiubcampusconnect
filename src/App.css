@@ -2377,6 +2377,12 @@
   margin-top: 1px;
 }
 
+.auth-form-notice--error {
+  color: #a23c3c;
+  border-color: #f0d7d7;
+  background: #fff6f6;
+}
+
 .auth-submit {
   width: 100%;
   min-height: 43px;
