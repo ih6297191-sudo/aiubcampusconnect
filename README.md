@@ -45,6 +45,8 @@ No Firebase project is selected for production. The checked-in Firebase alias us
 
 The Emulator Suite UI is available at `http://127.0.0.1:4000`; Firestore uses port `8081` to avoid the common `8080` conflict. Do not copy real credentials or a service-account key into `.env.local`. Vite Firebase web configuration is public client configuration, not a server secret.
 
+Firebase authentication distinguishes signed-out, verification-required, verified-student, and ineligible-account states. Unverified accounts can resend their verification email and recheck after clicking its link; the auth context exposes a student `user` only after a verified `@student.aiub.edu` email. Wrap future student-only routes in `RequireVerifiedStudent`; Firestore Rules remain the final protection for database operations. Run `npm run test:auth` to check the verification-state and action logic.
+
 `firestore.rules` denies access by default, restricts student profile fields, and reserves administrative writes for future trusted server operations. `functions/` is an inert scaffold: it exports no callable or HTTP functions in this phase. No Firebase Console project setup, production deployment, billing change, or admin-role grant has been performed.
 
 ### First-admin bootstrap (future phase; not performed)

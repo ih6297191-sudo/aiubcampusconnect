@@ -8,6 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
+    "test:auth": "node --test tests/auth-verification.test.js",
     "emulators": "firebase emulators:start --project demo-campusconnect --only auth,firestore,functions",
     "test:rules": "firebase emulators:exec --project demo-campusconnect --only firestore \"node --test tests/firestore.rules.test.js\""
   },

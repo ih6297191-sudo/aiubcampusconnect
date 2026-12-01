@@ -1,11 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import FirebaseAuthContext from './FirebaseAuthContext.js'
 import { firebaseConfigError, isFirebaseConfigured } from '../firebase/config.js'
+import { AUTH_STATES, getAuthenticationState, isVerifiedStudentState } from './authState.js'
 
 export function FirebaseAuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [isLoading, setIsLoading] = useState(isFirebaseConfigured)
+  const [firebaseUser, setFirebaseUser] = useState(null)
+  const [authState, setAuthState] = useState(
+    isFirebaseConfigured ? AUTH_STATES.LOADING : AUTH_STATES.SIGNED_OUT,
+  )
   const [authError, setAuthError] = useState('')
+
+  const applyFirebaseUser = useCallback((nextUser, errorMessage = '') => {
+    setFirebaseUser(nextUser)
+    setAuthState(getAuthenticationState(nextUser))
+    setAuthError(errorMessage)
+  }, [])
 
   useEffect(() => {
     if (!isFirebaseConfigured) return undefined
@@ -18,34 +27,32 @@ export function FirebaseAuthProvider({ children }) {
         if (!isMounted) return
         unsubscribe = subscribeToAuthState(
           (nextUser) => {
-            setUser(nextUser)
-            setAuthError('')
-            setIsLoading(false)
+            applyFirebaseUser(nextUser)
           },
           (error) => {
-            setAuthError(error.message)
-            setIsLoading(false)
+            applyFirebaseUser(null, error.message)
           },
         )
       })
       .catch((error) => {
         if (!isMounted) return
-        setAuthError(error.message)
-        setIsLoading(false)
+        applyFirebaseUser(null, error.message)
       })
 
     return () => {
       isMounted = false
       unsubscribe?.()
     }
-  }, [])
+  }, [applyFirebaseUser])
 
   async function register(email, password, displayName) {
     if (!isFirebaseConfigured) {
       throw new Error(firebaseConfigError || 'Firebase is not configured.')
     }
     const { registerFirebaseAccount } = await import('../firebase/auth.js')
-    return registerFirebaseAccount(email, password, displayName)
+    const nextUser = await registerFirebaseAccount(email, password, displayName)
+    applyFirebaseUser(nextUser)
+    return getAuthenticationState(nextUser)
   }
 
   async function signIn(email, password) {
@@ -53,23 +60,49 @@ export function FirebaseAuthProvider({ children }) {
       throw new Error(firebaseConfigError || 'Firebase is not configured.')
     }
     const { signInFirebaseAccount } = await import('../firebase/auth.js')
-    return signInFirebaseAccount(email, password)
+    const nextUser = await signInFirebaseAccount(email, password)
+    applyFirebaseUser(nextUser)
+    return getAuthenticationState(nextUser)
+  }
+
+  async function resendVerificationEmail() {
+    if (authState !== AUTH_STATES.VERIFICATION_REQUIRED || !firebaseUser) {
+      throw new Error('A signed-in, unverified AIUB student account is required.')
+    }
+    const { resendFirebaseVerificationEmail } = await import('../firebase/auth.js')
+    await resendFirebaseVerificationEmail(firebaseUser)
+  }
+
+  async function recheckEmailVerification() {
+    if (!firebaseUser) {
+      throw new Error('Sign in before checking email verification.')
+    }
+    const { recheckFirebaseEmailVerification } = await import('../firebase/auth.js')
+    const nextAuthState = await recheckFirebaseEmailVerification(firebaseUser)
+    applyFirebaseUser(firebaseUser)
+    return nextAuthState
   }
 
   async function signOut() {
     if (!isFirebaseConfigured) return
     const { signOutFirebaseAccount } = await import('../firebase/auth.js')
     await signOutFirebaseAccount()
+    applyFirebaseUser(null)
   }
 
+  const isVerifiedStudent = isVerifiedStudentState(authState)
   const value = {
-    user,
-    isLoading,
+    user: isVerifiedStudent ? firebaseUser : null,
+    authState,
+    isLoading: authState === AUTH_STATES.LOADING,
+    isVerifiedStudent,
     authError,
     isFirebaseConfigured,
     firebaseConfigError,
     register,
     signIn,
+    resendVerificationEmail,
+    recheckEmailVerification,
     signOut,
   }
 

@@ -2390,6 +2390,54 @@
   font-size: 10px;
 }
 
+.auth-verification-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.auth-verification-panel .auth-subtitle {
+  line-height: 1.7;
+}
+
+.auth-verification-actions {
+  display: grid;
+  gap: 9px;
+  margin-top: 2px;
+}
+
+.auth-verification-button {
+  width: 100%;
+  min-height: 43px;
+  font-size: 10px;
+}
+
+.auth-verification-switch {
+  justify-self: center;
+  padding: 5px;
+  color: #64748b;
+  border: 0;
+  background: transparent;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.auth-verification-switch:hover {
+  color: #2563a8;
+}
+
+.auth-form-notice--info {
+  color: #355f91;
+  border-color: #d7e6f5;
+  background: #f3f8fd;
+}
+
+.auth-route-status {
+  padding: 24px;
+  color: #52627a;
+  text-align: center;
+}
+
 .auth-switch {
   display: flex;
   flex-wrap: wrap;

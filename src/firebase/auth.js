@@ -3,6 +3,7 @@ import {
   createUserWithEmailAndPassword,
   getAuth,
   onAuthStateChanged,
+  reload,
   sendEmailVerification,
   signInWithEmailAndPassword,
   signOut,
@@ -10,6 +11,10 @@ import {
 } from 'firebase/auth'
 import { getFirebaseApp } from './client.js'
 import { useFirebaseEmulators } from './config.js'
+import {
+  recheckEmailVerification,
+  resendVerificationEmail,
+} from '../auth/verificationActions.js'
 
 const app = getFirebaseApp()
 export const auth = app ? getAuth(app) : null
@@ -37,6 +42,19 @@ export async function signInFirebaseAccount(email, password) {
 
   const credential = await signInWithEmailAndPassword(auth, email, password)
   return credential.user
+}
+
+export function resendFirebaseVerificationEmail(user) {
+  if (!auth) throw new Error('Firebase is not configured.')
+  return resendVerificationEmail(user, sendEmailVerification)
+}
+
+export function recheckFirebaseEmailVerification(user) {
+  if (!auth) throw new Error('Firebase is not configured.')
+  return recheckEmailVerification(user, {
+    reloadUser: reload,
+    refreshIdToken: (currentUser) => currentUser.getIdToken(true),
+  })
 }
 
 export async function signOutFirebaseAccount() {

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import { useFirebaseAuth } from '../auth/useFirebaseAuth.js'
+import { AUTH_STATES } from '../auth/authState.js'
 
 const initialForm = { name: '', email: '', password: '', confirmPassword: '' }
 
@@ -86,7 +87,19 @@ export default function AuthPage() {
   const [notice, setNotice] = useState('')
   const [noticeType, setNoticeType] = useState('success')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const { authError, isFirebaseConfigured, firebaseConfigError, register, signIn } = useFirebaseAuth()
+  const [isVerificationActionBusy, setIsVerificationActionBusy] = useState(false)
+  const {
+    authError,
+    authState,
+    isFirebaseConfigured,
+    isLoading,
+    firebaseConfigError,
+    register,
+    signIn,
+    resendVerificationEmail,
+    recheckEmailVerification,
+    signOut,
+  } = useFirebaseAuth()
   const isRegister = mode === 'register'
 
   function updateField(event) {
@@ -134,16 +147,73 @@ export default function AuthPage() {
         await register(form.email.trim(), form.password, form.name.trim())
         setNotice('Account created. Check your AIUB email for the verification link.')
       } else {
-        const user = await signIn(form.email.trim(), form.password)
-        setNotice(user.emailVerified
-          ? 'You are signed in. Firebase-backed student features will be available in a later phase.'
-          : 'You are signed in, but verify your email before using Firebase-backed student features.')
+        const nextAuthState = await signIn(form.email.trim(), form.password)
+        if (nextAuthState === AUTH_STATES.VERIFICATION_REQUIRED) {
+          setNotice('Your email is not verified yet. Student access is locked until you verify it.')
+          setNoticeType('info')
+        } else if (nextAuthState === AUTH_STATES.VERIFIED_STUDENT) {
+          setNotice('Your AIUB email is verified. Firebase-backed student features will be available in a later phase.')
+        } else {
+          setNotice('Use a verified @student.aiub.edu account to access student features.')
+          setNoticeType('error')
+        }
       }
     } catch (error) {
       setNotice(getAuthErrorMessage(error))
       setNoticeType('error')
     } finally {
       setIsSubmitting(false)
+    }
+  }
+
+  async function handleResendVerificationEmail() {
+    setIsVerificationActionBusy(true)
+    setNotice('')
+    try {
+      await resendVerificationEmail()
+      setNotice('Verification email sent. Check your inbox and spam folder.')
+      setNoticeType('success')
+    } catch (error) {
+      setNotice(getAuthErrorMessage(error))
+      setNoticeType('error')
+    } finally {
+      setIsVerificationActionBusy(false)
+    }
+  }
+
+  async function handleRecheckVerification() {
+    setIsVerificationActionBusy(true)
+    setNotice('')
+    try {
+      const nextAuthState = await recheckEmailVerification()
+      if (nextAuthState === AUTH_STATES.VERIFIED_STUDENT) {
+        setNotice('Your email is verified. Verified student access is now enabled.')
+        setNoticeType('success')
+      } else if (nextAuthState === AUTH_STATES.INELIGIBLE_ACCOUNT) {
+        setNotice('This account does not use an AIUB student email address.')
+        setNoticeType('error')
+      } else {
+        setNotice('Verification is not confirmed yet. Open the email link, then recheck.')
+        setNoticeType('info')
+      }
+    } catch (error) {
+      setNotice(getAuthErrorMessage(error))
+      setNoticeType('error')
+    } finally {
+      setIsVerificationActionBusy(false)
+    }
+  }
+
+  async function handleSignOut() {
+    setIsVerificationActionBusy(true)
+    setNotice('')
+    try {
+      await signOut()
+    } catch (error) {
+      setNotice(getAuthErrorMessage(error))
+      setNoticeType('error')
+    } finally {
+      setIsVerificationActionBusy(false)
     }
   }
 
@@ -162,6 +232,7 @@ export default function AuthPage() {
   })
   const displayedNotice = authError || notice
   const displayedNoticeType = authError ? 'error' : noticeType
+  const isFirebaseAccountActive = isFirebaseConfigured && authState !== AUTH_STATES.SIGNED_OUT
 
   return (
     <main className="auth-page">
@@ -192,74 +263,149 @@ export default function AuthPage() {
         <div className="auth-card">
           <div className={`auth-form-panel auth-form-panel--${mode}`} key={mode}>
             <span className="auth-icon"><Icon name={isRegister ? 'users' : 'lock'} size={21} /></span>
-            <h2>{isRegister ? 'Join your community' : 'Welcome back'}</h2>
-            <p className="auth-subtitle">
-              {isRegister ? 'Create a student profile to start sharing skills.' : 'Log in to continue learning with your campus.'}
-            </p>
-            <form className="auth-form" noValidate onSubmit={handleSubmit}>
-              {isRegister && (
-                <AuthField
-                  id="register-name"
-                  label="Full name"
-                  value={form.name}
-                  onChange={updateField}
-                  error={errors.name}
-                  placeholder="Your name as a student"
-                  autoComplete="name"
-                />
-              )}
-              <AuthField
-                id={`${mode}-email`}
-                label="AIUB student email"
-                value={form.email}
-                onChange={updateField}
-                error={errors.email}
-                type="email"
-                placeholder="you@student.aiub.edu"
-                autoComplete="email"
-              />
-              <AuthField
-                id={`${mode}-password`}
-                label="Password"
-                value={form.password}
-                onChange={updateField}
-                error={errors.password}
-                type="password"
-                placeholder={isRegister ? 'At least 8 characters' : 'Enter your password'}
-                autoComplete={isRegister ? 'new-password' : 'current-password'}
-                suffix={passwordSuffix(showPassword, () => setShowPassword((visible) => !visible))}
-              />
-              {isRegister && (
-                <AuthField
-                  id="register-confirmPassword"
-                  label="Confirm password"
-                  value={form.confirmPassword}
-                  onChange={updateField}
-                  error={errors.confirmPassword}
-                  type="password"
-                  placeholder="Enter your password again"
-                  autoComplete="new-password"
-                  suffix={passwordSuffix(showConfirmPassword, () => setShowConfirmPassword((visible) => !visible))}
-                />
-              )}
-              {displayedNotice && (
-                <p
-                  className={`auth-form-notice${displayedNoticeType === 'error' ? ' auth-form-notice--error' : ''}`}
-                  role={displayedNoticeType === 'error' ? 'alert' : 'status'}
-                >
-                  <Icon name={displayedNoticeType === 'error' ? 'close' : 'check'} size={16} />{displayedNotice}
+            {isLoading ? (
+              <>
+                <h2>Checking your account</h2>
+                <p className="auth-subtitle" role="status">Please wait while we confirm your sign-in status.</p>
+              </>
+            ) : isFirebaseAccountActive ? (
+              <div className="auth-verification-panel">
+                <h2>
+                  {authState === AUTH_STATES.VERIFICATION_REQUIRED
+                    ? 'Verify your AIUB email'
+                    : authState === AUTH_STATES.VERIFIED_STUDENT
+                      ? 'You are verified'
+                      : 'AIUB student email required'}
+                </h2>
+                <p className="auth-subtitle">
+                  {authState === AUTH_STATES.VERIFICATION_REQUIRED
+                    ? 'Your account is signed in, but student access stays locked until you verify your email. Check your inbox and spam folder.'
+                    : authState === AUTH_STATES.VERIFIED_STUDENT
+                      ? 'Your AIUB email is verified. Firebase-backed student features will be available in a later phase.'
+                      : 'This account cannot access student features. Sign out and use your @student.aiub.edu account.'}
                 </p>
-              )}
-              <button className="button button--primary auth-submit" type="submit" disabled={isSubmitting}>
-                {isRegister ? 'Create student account' : 'Log in'} <Icon name="arrow" size={17} />
-              </button>
-            </form>
-            <p className="auth-switch">
-              {isRegister ? 'Already part of CampusConnect?' : 'New to CampusConnect?'}
-              <button type="button" onClick={() => switchMode(isRegister ? 'login' : 'register')}>
-                {isRegister ? 'Log in' : 'Create an account'}
-              </button>
-            </p>
+                {displayedNotice && (
+                  <p
+                    className={`auth-form-notice${displayedNoticeType === 'error'
+                      ? ' auth-form-notice--error'
+                      : displayedNoticeType === 'info'
+                        ? ' auth-form-notice--info'
+                        : ''}`}
+                    role={displayedNoticeType === 'error' ? 'alert' : 'status'}
+                  >
+                    <Icon name={displayedNoticeType === 'error' ? 'close' : 'check'} size={16} />{displayedNotice}
+                  </p>
+                )}
+                {authState === AUTH_STATES.VERIFICATION_REQUIRED && (
+                  <div className="auth-verification-actions">
+                    <button
+                      className="button button--primary auth-verification-button"
+                      type="button"
+                      onClick={handleResendVerificationEmail}
+                      disabled={isVerificationActionBusy}
+                    >
+                      Resend Verification Email
+                    </button>
+                    <button
+                      className="button button--outline auth-verification-button"
+                      type="button"
+                      onClick={handleRecheckVerification}
+                      disabled={isVerificationActionBusy}
+                    >
+                      I've Verified — Recheck
+                    </button>
+                  </div>
+                )}
+                {authState !== AUTH_STATES.VERIFICATION_REQUIRED && authState !== AUTH_STATES.LOADING && (
+                  <Link className="button button--outline auth-verification-button" to="/">
+                    Back to CampusConnect
+                  </Link>
+                )}
+                <button
+                  className="auth-verification-switch"
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={isVerificationActionBusy}
+                >
+                  Sign out and use another account
+                </button>
+              </div>
+            ) : (
+              <>
+                <h2>{isRegister ? 'Join your community' : 'Welcome back'}</h2>
+                <p className="auth-subtitle">
+                  {isRegister ? 'Create a student profile to start sharing skills.' : 'Log in to continue learning with your campus.'}
+                </p>
+                <form className="auth-form" noValidate onSubmit={handleSubmit}>
+                  {isRegister && (
+                    <AuthField
+                      id="register-name"
+                      label="Full name"
+                      value={form.name}
+                      onChange={updateField}
+                      error={errors.name}
+                      placeholder="Your name as a student"
+                      autoComplete="name"
+                    />
+                  )}
+                  <AuthField
+                    id={`${mode}-email`}
+                    label="AIUB student email"
+                    value={form.email}
+                    onChange={updateField}
+                    error={errors.email}
+                    type="email"
+                    placeholder="you@student.aiub.edu"
+                    autoComplete="email"
+                  />
+                  <AuthField
+                    id={`${mode}-password`}
+                    label="Password"
+                    value={form.password}
+                    onChange={updateField}
+                    error={errors.password}
+                    type="password"
+                    placeholder={isRegister ? 'At least 8 characters' : 'Enter your password'}
+                    autoComplete={isRegister ? 'new-password' : 'current-password'}
+                    suffix={passwordSuffix(showPassword, () => setShowPassword((visible) => !visible))}
+                  />
+                  {isRegister && (
+                    <AuthField
+                      id="register-confirmPassword"
+                      label="Confirm password"
+                      value={form.confirmPassword}
+                      onChange={updateField}
+                      error={errors.confirmPassword}
+                      type="password"
+                      placeholder="Enter your password again"
+                      autoComplete="new-password"
+                      suffix={passwordSuffix(showConfirmPassword, () => setShowConfirmPassword((visible) => !visible))}
+                    />
+                  )}
+                  {displayedNotice && (
+                    <p
+                      className={`auth-form-notice${displayedNoticeType === 'error'
+                        ? ' auth-form-notice--error'
+                        : displayedNoticeType === 'info'
+                          ? ' auth-form-notice--info'
+                          : ''}`}
+                      role={displayedNoticeType === 'error' ? 'alert' : 'status'}
+                    >
+                      <Icon name={displayedNoticeType === 'error' ? 'close' : 'check'} size={16} />{displayedNotice}
+                    </p>
+                  )}
+                  <button className="button button--primary auth-submit" type="submit" disabled={isSubmitting}>
+                    {isRegister ? 'Create student account' : 'Log in'} <Icon name="arrow" size={17} />
+                  </button>
+                </form>
+                <p className="auth-switch">
+                  {isRegister ? 'Already part of CampusConnect?' : 'New to CampusConnect?'}
+                  <button type="button" onClick={() => switchMode(isRegister ? 'login' : 'register')}>
+                    {isRegister ? 'Log in' : 'Create an account'}
+                  </button>
+                </p>
+              </>
+            )}
           </div>
         </div>
         <span className="auth-footer-copy">© {new Date().getFullYear()} CampusConnect · Give Help. Get Help. Grow Together.</span>
