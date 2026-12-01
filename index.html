@@ -9,7 +9,7 @@
       const route = params.get('p')
       if (route !== null) {
         params.delete('p')
-        const path = `${window.location.pathname}${route.startsWith('/') ? route : `/${route}`}`
+        const path = `${window.location.pathname.replace(/\/$/, '')}${route.startsWith('/') ? route : `/${route}`}`
         const query = params.toString()
         window.history.replaceState(null, '', `${path}${query ? `?${query}` : ''}${window.location.hash}`)
       }
