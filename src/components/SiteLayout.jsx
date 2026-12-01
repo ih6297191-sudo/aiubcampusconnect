@@ -1,13 +1,8 @@
 import { useState } from 'react'
-import { Link, NavLink, Outlet, useMatch } from 'react-router-dom'
+import { Link, NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom'
+import { AUTH_STATES } from '../auth/authState.js'
+import { useFirebaseAuth } from '../auth/useFirebaseAuth.js'
 import Icon from './Icon.jsx'
-
-const links = [
-  { to: '/explore', label: 'Explore helpers' },
-  { to: '/dashboard', label: 'Dashboard' },
-  { to: '/profile', label: 'Profile' },
-  { to: '/about', label: 'About' },
-]
 
 function Brand({ inverse = false }) {
   return (
@@ -20,10 +15,44 @@ function Brand({ inverse = false }) {
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [isSigningOut, setIsSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState('')
+  const {
+    authState,
+    isLoading,
+    isVerifiedStudent,
+    profileInitializationError,
+    signOut,
+  } = useFirebaseAuth()
   const studentProfileMatch = useMatch('/students/:studentId')
+  const navigate = useNavigate()
+  const links = [
+    { to: '/explore', label: 'Explore helpers' },
+    ...(isVerifiedStudent
+      ? [
+          { to: '/dashboard', label: 'Dashboard' },
+          { to: '/profile', label: 'My Profile' },
+        ]
+      : []),
+    { to: '/about', label: 'About' },
+  ]
 
   function closeMenu() {
     setMenuOpen(false)
+  }
+
+  async function handleSignOut() {
+    setIsSigningOut(true)
+    setSignOutError('')
+    try {
+      await signOut()
+      closeMenu()
+      navigate('/', { replace: true })
+    } catch (error) {
+      setSignOutError(error?.message || 'Unable to sign out. Please try again.')
+    } finally {
+      setIsSigningOut(false)
+    }
   }
 
   return (
@@ -59,12 +88,37 @@ function Header() {
             ))}
           </div>
           <div className="primary-nav__actions">
-            <Link className="button button--outline button--compact" to="/auth" onClick={closeMenu}>
-              Log in
-            </Link>
-            <Link className="button button--primary button--compact" to="/auth" onClick={closeMenu}>
-              Get started <Icon name="arrow" size={15} />
-            </Link>
+            {isLoading ? (
+              <span className="primary-nav__auth-status" role="status">Checking account...</span>
+            ) : isVerifiedStudent ? (
+              <button
+                className="button button--outline button--compact"
+                type="button"
+                onClick={handleSignOut}
+                disabled={isSigningOut}
+              >
+                {isSigningOut ? 'Signing out...' : 'Sign out'}
+              </button>
+            ) : authState === AUTH_STATES.VERIFICATION_REQUIRED ? (
+              <Link className="button button--outline button--compact" to="/auth" onClick={closeMenu}>
+                Verify email
+              </Link>
+            ) : (
+              <>
+                <Link className="button button--outline button--compact" to="/auth" onClick={closeMenu}>
+                  Log in
+                </Link>
+                <Link className="button button--primary button--compact" to="/auth" onClick={closeMenu}>
+                  Get started <Icon name="arrow" size={15} />
+                </Link>
+              </>
+            )}
+            {isVerifiedStudent && profileInitializationError && (
+              <p className="primary-nav__auth-error" role="alert">
+                Profile setup could not finish. Open My Profile to retry.
+              </p>
+            )}
+            {signOutError && <p className="primary-nav__auth-error" role="alert">{signOutError}</p>}
           </div>
         </nav>
       </div>

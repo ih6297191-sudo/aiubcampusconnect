@@ -5,6 +5,37 @@ import {
   recheckEmailVerification,
   resendVerificationEmail,
 } from '../src/auth/verificationActions.js'
+import {
+  getPostLoginDestination,
+  getStudentRouteReturnState,
+} from '../src/auth/routeAccess.js'
+
+test('student route redirects preserve the requested path, query, and hash', () => {
+  const location = {
+    pathname: '/profile',
+    search: '?section=skills',
+    hash: '#goals',
+  }
+
+  assert.deepEqual(getStudentRouteReturnState(location), {
+    from: {
+      pathname: '/profile',
+      search: '?section=skills',
+      hash: '#goals',
+    },
+  })
+  assert.deepEqual(getPostLoginDestination(getStudentRouteReturnState(location).from), location)
+})
+
+test('post-login redirects only honor dashboard and profile destinations', () => {
+  assert.deepEqual(
+    getPostLoginDestination({ pathname: '/dashboard/', search: '', hash: '' }),
+    { pathname: '/dashboard', search: '', hash: '' },
+  )
+  assert.equal(getPostLoginDestination({ pathname: '/auth' }), '/dashboard')
+  assert.equal(getPostLoginDestination({ pathname: 'https://example.com' }), '/dashboard')
+  assert.equal(getPostLoginDestination(null), '/dashboard')
+})
 
 test('authentication states distinguish signed out, unverified, verified, and ineligible users', () => {
   assert.equal(getAuthenticationState(null), AUTH_STATES.SIGNED_OUT)
@@ -26,6 +57,7 @@ test('only verified AIUB students receive student access', () => {
   assert.equal(isVerifiedStudentState(AUTH_STATES.VERIFIED_STUDENT), true)
   assert.equal(isVerifiedStudentState(AUTH_STATES.VERIFICATION_REQUIRED), false)
   assert.equal(isVerifiedStudentState(AUTH_STATES.SIGNED_OUT), false)
+  assert.equal(isVerifiedStudentState(AUTH_STATES.INELIGIBLE_ACCOUNT), false)
 })
 
 test('resending verification calls Firebase for the signed-in user', async () => {

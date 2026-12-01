@@ -217,6 +217,20 @@
   margin-top: 8px;
 }
 
+.primary-nav__auth-status,
+.primary-nav__auth-error {
+  margin: 0;
+  font-size: 12px;
+}
+
+.primary-nav__auth-status {
+  color: #56647b;
+}
+
+.primary-nav__auth-error {
+  color: #b42318;
+}
+
 .button {
   display: inline-flex;
   min-height: 48px;
@@ -1729,6 +1743,104 @@
   color: #40506a;
   font-size: 9px;
   font-weight: 600;
+}
+
+.profile-edit-intro {
+  margin-bottom: 15px;
+  color: #68778f;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.profile-edit-form {
+  display: grid;
+  gap: 14px;
+}
+
+.profile-edit-grid {
+  display: grid;
+  gap: 13px;
+}
+
+.profile-edit-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.profile-edit-field > span {
+  color: #41516a;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.profile-edit-field input,
+.profile-edit-field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  color: #283853;
+  border: 1px solid #dce5eb;
+  border-radius: 9px;
+  outline: 0;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+
+.profile-edit-field textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.profile-edit-field input:focus-visible,
+.profile-edit-field textarea:focus-visible {
+  border-color: #75a89e;
+  box-shadow: 0 0 0 3px rgb(25 135 119 / 10%);
+}
+
+.profile-edit-field--error input,
+.profile-edit-field--error textarea {
+  border-color: #c76161;
+}
+
+.profile-edit-hint {
+  color: #7b889c;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.profile-edit-error,
+.profile-page-error {
+  color: #a23c3c;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.profile-form-notice {
+  padding: 10px 12px;
+  color: #42755f;
+  border: 1px solid #d9eee3;
+  border-radius: 8px;
+  background: #f2fbf6;
+  font-size: 12px;
+}
+
+.profile-form-notice--error {
+  color: #a23c3c;
+  border-color: #f0d7d7;
+  background: #fff6f6;
+}
+
+.profile-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.profile-page-status {
+  padding: 24px;
+  color: #52627a;
+  text-align: center;
 }
 
 .session-item {
@@ -3631,6 +3743,14 @@ body {
 }
 
 @media (min-width: 620px) {
+  .profile-edit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .profile-edit-field--wide {
+    grid-column: 1 / -1;
+  }
+
   .benefit-card p,
   .home-step p,
   .home-community__copy p {

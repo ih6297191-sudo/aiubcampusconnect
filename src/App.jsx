@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import './App.css'
+import RequireVerifiedStudent from './auth/RequireVerifiedStudent.jsx'
 import SiteLayout from './components/SiteLayout.jsx'
 import AboutPage from './pages/AboutPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
@@ -16,8 +17,22 @@ export default function App() {
       <Route element={<SiteLayout />}>
         <Route index element={<HomePage />} />
         <Route path="explore" element={<ExplorePage />} />
-        <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="profile" element={<ProfilePage />} />
+        <Route
+          path="dashboard"
+          element={(
+            <RequireVerifiedStudent>
+              <DashboardPage />
+            </RequireVerifiedStudent>
+          )}
+        />
+        <Route
+          path="profile"
+          element={(
+            <RequireVerifiedStudent>
+              <ProfilePage />
+            </RequireVerifiedStudent>
+          )}
+        />
         <Route path="students/:studentId" element={<StudentProfilePage />} />
         <Route path="about" element={<AboutPage />} />
         <Route path="*" element={<NotFoundPage />} />

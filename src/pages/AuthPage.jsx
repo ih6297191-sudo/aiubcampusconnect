@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import { useFirebaseAuth } from '../auth/useFirebaseAuth.js'
 import { AUTH_STATES } from '../auth/authState.js'
+import { getPostLoginDestination } from '../auth/routeAccess.js'
 
 const initialForm = { name: '', email: '', password: '', confirmPassword: '' }
 
@@ -24,6 +25,8 @@ function validateForm(form, mode) {
 
   if (mode === 'register' && form.name.trim().length < 2) {
     errors.name = 'Enter your full name.'
+  } else if (mode === 'register' && form.name.trim().length > 80) {
+    errors.name = 'Use 80 characters or fewer for your name.'
   }
   if (!email) {
     errors.email = 'Enter your AIUB student email.'
@@ -44,7 +47,18 @@ function validateForm(form, mode) {
   return errors
 }
 
-function AuthField({ id, label, value, onChange, error, type = 'text', placeholder, autoComplete, suffix }) {
+function AuthField({
+  id,
+  label,
+  value,
+  onChange,
+  error,
+  type = 'text',
+  placeholder,
+  autoComplete,
+  maxLength,
+  suffix,
+}) {
   const inputType = suffix?.visible ? 'text' : type
   return (
     <div className={`auth-field${error ? ' auth-field--error' : ''}`}>
@@ -58,6 +72,7 @@ function AuthField({ id, label, value, onChange, error, type = 'text', placehold
           onChange={onChange}
           placeholder={placeholder}
           autoComplete={autoComplete}
+          maxLength={maxLength}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
           required
@@ -79,6 +94,7 @@ function Brand() {
 }
 
 export default function AuthPage() {
+  const location = useLocation()
   const [mode, setMode] = useState('login')
   const [form, setForm] = useState(initialForm)
   const [errors, setErrors] = useState({})
@@ -93,6 +109,7 @@ export default function AuthPage() {
     authState,
     isFirebaseConfigured,
     isLoading,
+    isVerifiedStudent,
     firebaseConfigError,
     register,
     signIn,
@@ -145,14 +162,14 @@ export default function AuthPage() {
     try {
       if (isRegister) {
         await register(form.email.trim(), form.password, form.name.trim())
-        setNotice('Account created. Check your AIUB email for the verification link.')
+        setNotice('Account created. Check your AIUB email to verify it. Your profile will be set up after verification.')
       } else {
         const nextAuthState = await signIn(form.email.trim(), form.password)
         if (nextAuthState === AUTH_STATES.VERIFICATION_REQUIRED) {
           setNotice('Your email is not verified yet. Student access is locked until you verify it.')
           setNoticeType('info')
         } else if (nextAuthState === AUTH_STATES.VERIFIED_STUDENT) {
-          setNotice('Your AIUB email is verified. Firebase-backed student features will be available in a later phase.')
+          setNotice('Your student access is enabled. Your profile is available; dashboard data is still in demo mode.')
         } else {
           setNotice('Use a verified @student.aiub.edu account to access student features.')
           setNoticeType('error')
@@ -234,6 +251,10 @@ export default function AuthPage() {
   const displayedNoticeType = authError ? 'error' : noticeType
   const isFirebaseAccountActive = isFirebaseConfigured && authState !== AUTH_STATES.SIGNED_OUT
 
+  if (!isLoading && isVerifiedStudent) {
+    return <Navigate to={getPostLoginDestination(location.state?.from)} replace />
+  }
+
   return (
     <main className="auth-page">
       <section className="auth-story">
@@ -281,7 +302,7 @@ export default function AuthPage() {
                   {authState === AUTH_STATES.VERIFICATION_REQUIRED
                     ? 'Your account is signed in, but student access stays locked until you verify your email. Check your inbox and spam folder.'
                     : authState === AUTH_STATES.VERIFIED_STUDENT
-                      ? 'Your AIUB email is verified. Firebase-backed student features will be available in a later phase.'
+                      ? 'Your student access is enabled. Your profile is available; dashboard data is still in demo mode.'
                       : 'This account cannot access student features. Sign out and use your @student.aiub.edu account.'}
                 </p>
                 {displayedNotice && (
@@ -346,6 +367,7 @@ export default function AuthPage() {
                       error={errors.name}
                       placeholder="Your name as a student"
                       autoComplete="name"
+                      maxLength={80}
                     />
                   )}
                   <AuthField

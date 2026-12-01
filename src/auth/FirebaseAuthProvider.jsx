@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import FirebaseAuthContext from './FirebaseAuthContext.js'
 import { firebaseConfigError, isFirebaseConfigured } from '../firebase/config.js'
 import { AUTH_STATES, getAuthenticationState, isVerifiedStudentState } from './authState.js'
@@ -9,11 +9,34 @@ export function FirebaseAuthProvider({ children }) {
     isFirebaseConfigured ? AUTH_STATES.LOADING : AUTH_STATES.SIGNED_OUT,
   )
   const [authError, setAuthError] = useState('')
+  const [profileInitializationError, setProfileInitializationError] = useState('')
+  const verifiedUserUid = useRef(null)
 
   const applyFirebaseUser = useCallback((nextUser, errorMessage = '') => {
+    const nextAuthState = getAuthenticationState(nextUser)
+    const nextVerifiedUid = isVerifiedStudentState(nextAuthState) ? nextUser.uid : null
+    if (verifiedUserUid.current !== nextVerifiedUid) setProfileInitializationError('')
+    verifiedUserUid.current = nextVerifiedUid
     setFirebaseUser(nextUser)
-    setAuthState(getAuthenticationState(nextUser))
+    setAuthState(nextAuthState)
     setAuthError(errorMessage)
+  }, [])
+
+  const initializeUserProfile = useCallback(async (user) => {
+    try {
+      const [{ db }, { createUserProfileRepository }] = await Promise.all([
+        import('../firebase/firestore.js'),
+        import('../firebase/userProfiles.js'),
+      ])
+      const userProfileRepository = createUserProfileRepository(db)
+      await userProfileRepository.ensureUserProfile(user)
+      if (verifiedUserUid.current === user?.uid) setProfileInitializationError('')
+    } catch (error) {
+      if (verifiedUserUid.current === user?.uid) {
+        setProfileInitializationError(error?.message || 'Could not initialize your student profile.')
+      }
+      throw error
+    }
   }, [])
 
   useEffect(() => {
@@ -44,6 +67,25 @@ export function FirebaseAuthProvider({ children }) {
       unsubscribe?.()
     }
   }, [applyFirebaseUser])
+
+  useEffect(() => {
+    if (!isVerifiedStudentState(authState) || !firebaseUser) return undefined
+
+    let isCurrentUser = true
+    Promise.resolve()
+      .then(() => initializeUserProfile(firebaseUser))
+      .catch((error) => {
+        if (isCurrentUser && verifiedUserUid.current === firebaseUser.uid) {
+          setProfileInitializationError(
+            error?.message || 'Could not initialize your student profile.',
+          )
+        }
+      })
+
+    return () => {
+      isCurrentUser = false
+    }
+  }, [authState, firebaseUser, initializeUserProfile])
 
   async function register(email, password, displayName) {
     if (!isFirebaseConfigured) {
@@ -97,12 +139,14 @@ export function FirebaseAuthProvider({ children }) {
     isLoading: authState === AUTH_STATES.LOADING,
     isVerifiedStudent,
     authError,
+    profileInitializationError,
     isFirebaseConfigured,
     firebaseConfigError,
     register,
     signIn,
     resendVerificationEmail,
     recheckEmailVerification,
+    initializeUserProfile,
     signOut,
   }
 
