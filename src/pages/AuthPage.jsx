@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import { useFirebaseAuth } from '../auth/useFirebaseAuth.js'
 import { AUTH_STATES } from '../auth/authState.js'
@@ -95,6 +95,7 @@ function Brand() {
 
 export default function AuthPage() {
   const location = useLocation()
+  const navigate = useNavigate()
   const [mode, setMode] = useState('login')
   const [form, setForm] = useState(initialForm)
   const [errors, setErrors] = useState({})
@@ -169,7 +170,7 @@ export default function AuthPage() {
           setNotice('Your email is not verified yet. Student access is locked until you verify it.')
           setNoticeType('info')
         } else if (nextAuthState === AUTH_STATES.VERIFIED_STUDENT) {
-          setNotice('Your student access is enabled. Your profile is available; dashboard data is still in demo mode.')
+          navigate(getPostLoginDestination(location.state?.from), { replace: true })
         } else {
           setNotice('Use a verified @student.aiub.edu account to access student features.')
           setNoticeType('error')

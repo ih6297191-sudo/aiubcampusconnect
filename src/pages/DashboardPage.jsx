@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import { Avatar, DemoNotice, MetricCard, PageHeading, SectionCard, SkillTag } from '../components/UI.jsx'
+import { useFirebaseAuth } from '../auth/useFirebaseAuth.js'
 import { dashboardData, demoNote, helpers } from '../data/demoData.js'
 
 function ActivityList() {
@@ -17,11 +18,14 @@ function ActivityList() {
 }
 
 export default function DashboardPage() {
+  const { user } = useFirebaseAuth()
+  const studentName = user?.displayName?.trim() || user?.email?.split('@')[0] || 'student'
+
   return (
     <div className="page-wrap content-width">
       <PageHeading
         eyebrow="YOUR CAMPUS SPACE"
-        title={`Welcome back, ${dashboardData.student.name}`}
+        title={`Welcome, ${studentName}`}
         description="A quick look at your learning community and what’s happening this week."
         actions={<Link className="button button--primary" to="/explore"><Icon name="search" size={16} /> Find a helper</Link>}
       />
