@@ -33,7 +33,7 @@ Student profiles and activity are sample data in `src/data/demoData.js`. Search,
 
 ## Deploy to GitHub Pages
 
-The `main` branch deploys automatically to [CampusConnect on GitHub Pages](https://ih6297191-sudo.github.io/campusconnect-aiub/) using the workflow in `.github/workflows/deploy.yml`. The Pages deployment source must be set to **GitHub Actions** in the repository settings.
+The `main` branch deploys automatically to [CampusConnect on GitHub Pages](https://ih6297191-sudo.github.io/aiubcampusconnect/) using the workflow in `.github/workflows/deploy.yml`. The Pages deployment source must be set to **GitHub Actions** in the repository settings.
 
 ## Project structure
 

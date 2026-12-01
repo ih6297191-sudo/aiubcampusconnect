@@ -4,6 +4,6 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: env.GITHUB_ACTIONS ? '/campusconnect-aiub/' : '/',
+  base: env.GITHUB_ACTIONS ? '/aiubcampusconnect/' : '/',
   plugins: [react()],
 })
