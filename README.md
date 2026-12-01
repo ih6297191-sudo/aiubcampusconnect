@@ -36,7 +36,7 @@ Selecting a helper opens `/students/:studentId`. Each profile is looked up by it
 
 ## Deploy to GitHub Pages
 
-The `main` branch deploys automatically to [CampusConnect on GitHub Pages](https://ih6297191-sudo.github.io/aiubcampusconnect/) using the workflow in `.github/workflows/deploy.yml`. The Pages deployment source must be set to **GitHub Actions** in the repository settings.
+The `main` branch deploys automatically to [CampusConnect on GitHub Pages](https://ih6297191-sudo.github.io/aiubcampusconnect/) using the workflow in `.github/workflows/deploy.yml`. The workflow publishes the built app shell as GitHub Pages' 404 fallback so direct links and refreshed nested routes continue to work. The Pages deployment source must be set to **GitHub Actions** in the repository settings.
 
 ## Project structure
 
