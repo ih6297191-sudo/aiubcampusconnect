@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      const base = '/campusconnect-aiub'
+      const route = window.location.pathname.replace(new RegExp(`^${base}/?`), '')
+      const query = window.location.search.slice(1)
+      window.location.replace(`${base}/?p=${encodeURIComponent(route)}${query ? `&${query}` : ''}${window.location.hash}`)
+    </script>
+  </head>
+  <body></body>
+</html>

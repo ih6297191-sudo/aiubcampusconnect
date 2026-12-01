@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      const params = new URLSearchParams(window.location.search)
+      const route = params.get('p')
+      if (route !== null) {
+        params.delete('p')
+        const path = `${window.location.pathname}${route.startsWith('/') ? route : `/${route}`}`
+        const query = params.toString()
+        window.history.replaceState(null, '', `${path}${query ? `?${query}` : ''}${window.location.hash}`)
+      }
+    </script>
+    <meta
+      name="description"
+      content="Connect with fellow AIUB students, exchange skills, and get the help you need to grow together."
+    />
+    <link rel="icon" type="image/svg+xml" href="/campusconnect.svg" />
+    <title>CampusConnect — Give Help. Get Help. Grow Together.</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

@@ -1,0 +1,26 @@
+import { Route, Routes } from 'react-router-dom'
+import './App.css'
+import SiteLayout from './components/SiteLayout.jsx'
+import AboutPage from './pages/AboutPage.jsx'
+import AuthPage from './pages/AuthPage.jsx'
+import DashboardPage from './pages/DashboardPage.jsx'
+import ExplorePage from './pages/ExplorePage.jsx'
+import HomePage from './pages/HomePage.jsx'
+import NotFoundPage from './pages/NotFoundPage.jsx'
+import ProfilePage from './pages/ProfilePage.jsx'
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<SiteLayout />}>
+        <Route index element={<HomePage />} />
+        <Route path="explore" element={<ExplorePage />} />
+        <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="profile" element={<ProfilePage />} />
+        <Route path="about" element={<AboutPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+      <Route path="auth" element={<AuthPage />} />
+    </Routes>
+  )
+}
