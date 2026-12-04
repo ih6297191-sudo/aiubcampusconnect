@@ -1,4 +1,16 @@
-const studentOnlyPaths = new Set(['/dashboard', '/profile'])
+const postLoginPaths = new Set([
+  '/',
+  '/about',
+  '/explore',
+  '/dashboard',
+  '/profile',
+  '/skills/new',
+  '/skills/mine',
+])
+
+function isAllowedPostLoginPath(pathname) {
+  return postLoginPaths.has(pathname) || /^\/students\/[^/]+$/.test(pathname)
+}
 
 export function getStudentRouteReturnState(location) {
   return {
@@ -15,7 +27,7 @@ export function getPostLoginDestination(from) {
     ? from.pathname.replace(/\/+$/, '') || '/'
     : ''
 
-  if (!studentOnlyPaths.has(pathname)) return '/dashboard'
+  if (!isAllowedPostLoginPath(pathname)) return '/dashboard'
 
   return {
     pathname,

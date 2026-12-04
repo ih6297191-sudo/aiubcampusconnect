@@ -1,0 +1,361 @@
+.directory-toolbar {
+  display: grid;
+  gap: 12px;
+  margin-block: 18px 13px;
+}
+
+.search-field {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 13px;
+  color: #8390a4;
+  border: 1px solid #dfe6f0;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 4px 12px rgb(22 44 82 / 3%);
+}
+
+.search-field:focus-within {
+  border-color: #96b8e9;
+  box-shadow: 0 0 0 3px rgb(91 145 221 / 11%);
+}
+
+.search-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  color: #253650;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 13px;
+}
+
+.search-field input::placeholder {
+  color: #98a3b4;
+}
+
+.search-field input:focus-visible {
+  outline: 0;
+}
+
+.search-field__hint {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  color: #7e8ba0;
+  font-size: 9px;
+}
+
+.filter-row {
+  display: flex;
+  overflow-x: auto;
+  align-items: center;
+  gap: 7px;
+  padding-bottom: 5px;
+  scrollbar-width: thin;
+}
+
+.filter-chip {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  color: #617089;
+  border: 1px solid #e2e8f1;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background 150ms ease;
+}
+
+.filter-chip:hover {
+  border-color: #bbd0ed;
+}
+
+.filter-chip--active {
+  color: #fff;
+  border-color: #2b70d5;
+  background: #2b70d5;
+}
+
+.filter-count {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: #8390a3;
+  font-size: 9px;
+}
+
+.helper-grid {
+  display: grid;
+  gap: 13px;
+  margin-top: 14px;
+}
+
+.helper-profile-link {
+  display: block;
+  color: inherit;
+  border-radius: 14px;
+  text-decoration: none;
+}
+
+.helper-profile-link:focus-visible {
+  outline: 3px solid #71b8b0;
+  outline-offset: 3px;
+}
+
+.helper-profile-card {
+  display: block;
+  padding: 17px;
+  border: 1px solid #e7ecf3;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--shadow-card);
+  transition: transform 170ms ease, box-shadow 170ms ease, border-color 170ms ease;
+}
+
+.helper-profile-card:hover {
+  transform: translateY(-3px);
+  border-color: #d3e2f5;
+  box-shadow: 0 15px 31px rgb(34 58 97 / 8%);
+}
+
+.helper-profile-card__top,
+.helper-profile-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.availability {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #698275;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.availability i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #56ae82;
+}
+
+.availability--later i {
+  background: #d1a249;
+}
+
+.helper-profile-card__identity {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.helper-profile-card__identity h2 {
+  margin: 0;
+  color: #1e2d49;
+  font-size: 15px;
+  letter-spacing: -0.2px;
+}
+
+.helper-profile-card__identity span {
+  color: #8390a4;
+  font-size: 10px;
+}
+
+.helper-profile-card__headline {
+  min-height: 33px;
+  margin: 12px 0;
+  color: #596982;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.skill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.skill-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 7px;
+  color: #5e6f88;
+  border: 1px solid #e8edf4;
+  border-radius: 6px;
+  background: #f8fafd;
+  font-size: 8px;
+  font-weight: 570;
+  line-height: 1.2;
+}
+
+.skill-tag--blue {
+  color: #3970bb;
+  border-color: #deebfb;
+  background: #f1f6ff;
+}
+
+.skill-tag--violet {
+  color: #7562aa;
+  border-color: #e8e1f8;
+  background: #f7f4ff;
+}
+
+.preview-helper .skill-tag {
+  padding: 3px 5px;
+  font-size: 7px;
+}
+
+.helper-profile-card__meta {
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px solid #eff2f6;
+}
+
+.helper-profile-card__meta > span {
+  display: inline-flex;
+  align-items: center;
+  color: #c18b33;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.helper-profile-card__meta > span > svg {
+  margin-right: 4px;
+  fill: #e7b54f;
+}
+
+.helper-profile-card__arrow {
+  color: #287c75;
+  transition: transform 180ms ease;
+}
+
+.helper-profile-link:hover .helper-profile-card__arrow,
+.helper-profile-link:focus-visible .helper-profile-card__arrow {
+  transform: translate(2px, -2px);
+}
+
+.meta-muted {
+  color: #8995a7;
+  font-weight: 450;
+}
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  margin-top: 17px;
+  padding: 38px 18px;
+  border: 1px dashed #dce4ee;
+  border-radius: 14px;
+  background: #fbfcfe;
+  text-align: center;
+}
+
+.empty-state__icon {
+  display: grid;
+  width: 47px;
+  height: 47px;
+  place-items: center;
+  color: #4b80cc;
+  border-radius: 15px;
+  background: #edf4ff;
+}
+
+.empty-state h2 {
+  margin: 13px 0 5px;
+  color: #20304b;
+  font-size: 15px;
+}
+
+.empty-state p {
+  max-width: 350px;
+  margin-bottom: 13px;
+  color: #7c899e;
+  font-size: 10px;
+  line-height: 1.65;
+}
+
+.directory-footnote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 17px;
+  color: #8692a4;
+  font-size: 9px;
+}
+
+.directory-footnote svg {
+  color: #6592cb;
+}
+
+.profile-directory-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 15px;
+  padding: 10px 12px;
+  color: #8e3f3f;
+  border: 1px solid #f0d7d7;
+  border-radius: 9px;
+  background: #fff7f7;
+  font-size: 10px;
+}
+
+.directory-skeleton-grid {
+  display: grid;
+  gap: 13px;
+  margin-top: 14px;
+}
+
+.directory-skeleton {
+  display: grid;
+  min-height: 180px;
+  align-content: start;
+  justify-items: start;
+  gap: 13px;
+  padding: 17px;
+  border: 1px solid #e7ecf3;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.directory-skeleton span,
+.directory-skeleton i {
+  display: block;
+  border-radius: 7px;
+  background: #e8eeee;
+  animation: skeleton-pulse 1.35s ease-in-out infinite alternate;
+}
+
+.directory-skeleton span {
+  width: 43px;
+  height: 43px;
+  border-radius: 50%;
+}
+
+.directory-skeleton i {
+  width: 74%;
+  height: 11px;
+}
+
+.directory-skeleton i:nth-of-type(2) {
+  width: 55%;
+}
+
+.directory-skeleton i:nth-of-type(3) {
+  width: 85%;
+}
+
+.directory-load-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 18px;
+}
+

@@ -17,7 +17,7 @@ export default function AboutPage() {
           title={<>A campus where knowledge <span>moves both ways.</span></>}
           description="CampusConnect is a student-to-student skill exchange for the things that happen between lectures, in study groups, and across campus."
         />
-        <DemoNotice>CampusConnect is a frontend concept preview · No accounts or services are connected</DemoNotice>
+        <DemoNotice>Firebase-backed profiles are private by default; skill listings are reviewed before they appear publicly.</DemoNotice>
 
         <section className="about-story panel">
           <div className="about-story__icon"><Icon name="compass" size={24} /></div>

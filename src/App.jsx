@@ -7,6 +7,9 @@ import AuthPage from './pages/AuthPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import ExplorePage from './pages/ExplorePage.jsx'
 import HomePage from './pages/HomePage.jsx'
+import LegalPage from './pages/LegalPage.jsx'
+import MySkillsPage from './pages/MySkillsPage.jsx'
+import NewSkillPage from './pages/NewSkillPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import StudentProfilePage from './pages/StudentProfilePage.jsx'
@@ -16,7 +19,14 @@ export default function App() {
     <Routes>
       <Route element={<SiteLayout />}>
         <Route index element={<HomePage />} />
-        <Route path="explore" element={<ExplorePage />} />
+        <Route
+          path="explore"
+          element={(
+            <RequireVerifiedStudent>
+              <ExplorePage />
+            </RequireVerifiedStudent>
+          )}
+        />
         <Route
           path="dashboard"
           element={(
@@ -33,8 +43,33 @@ export default function App() {
             </RequireVerifiedStudent>
           )}
         />
-        <Route path="students/:studentId" element={<StudentProfilePage />} />
+        <Route
+          path="skills/new"
+          element={(
+            <RequireVerifiedStudent>
+              <NewSkillPage />
+            </RequireVerifiedStudent>
+          )}
+        />
+        <Route
+          path="skills/mine"
+          element={(
+            <RequireVerifiedStudent>
+              <MySkillsPage />
+            </RequireVerifiedStudent>
+          )}
+        />
+        <Route
+          path="students/:studentId"
+          element={(
+            <RequireVerifiedStudent>
+              <StudentProfilePage />
+            </RequireVerifiedStudent>
+          )}
+        />
         <Route path="about" element={<AboutPage />} />
+        <Route path="privacy" element={<LegalPage type="privacy" />} />
+        <Route path="terms" element={<LegalPage type="terms" />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
       <Route path="auth" element={<AuthPage />} />

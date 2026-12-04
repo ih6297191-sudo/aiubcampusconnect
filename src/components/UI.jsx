@@ -34,9 +34,9 @@ export function DemoNotice({ children = 'Frontend preview · Sample data only' }
   )
 }
 
-export function SectionCard({ title, action, children, className = '' }) {
+export function SectionCard({ id, title, action, children, className = '' }) {
   return (
-    <section className={`panel ${className}`}>
+    <section id={id} className={`panel ${className}`}>
       {(title || action) && (
         <div className="panel__header">
           {title && <h2>{title}</h2>}
@@ -45,17 +45,6 @@ export function SectionCard({ title, action, children, className = '' }) {
       )}
       {children}
     </section>
-  )
-}
-
-export function MetricCard({ icon, label, value, detail, tone = 'blue' }) {
-  return (
-    <article className="metric-card">
-      <span className={`metric-card__icon metric-card__icon--${tone}`}><Icon name={icon} size={19} /></span>
-      <span className="metric-card__label">{label}</span>
-      <strong className="metric-card__value">{value}</strong>
-      <span className="metric-card__detail">{detail}</span>
-    </article>
   )
 }
 

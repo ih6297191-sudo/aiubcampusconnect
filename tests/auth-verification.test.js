@@ -27,12 +27,33 @@ test('student route redirects preserve the requested path, query, and hash', () 
   assert.deepEqual(getPostLoginDestination(getStudentRouteReturnState(location).from), location)
 })
 
-test('post-login redirects only honor dashboard and profile destinations', () => {
+test('post-login redirects preserve safe requested destinations', () => {
   assert.deepEqual(
     getPostLoginDestination({ pathname: '/dashboard/', search: '', hash: '' }),
     { pathname: '/dashboard', search: '', hash: '' },
   )
+  assert.deepEqual(
+    getPostLoginDestination({ pathname: '/explore', search: '?skill=python', hash: '#results' }),
+    { pathname: '/explore', search: '?skill=python', hash: '#results' },
+  )
+  assert.deepEqual(
+    getPostLoginDestination({ pathname: '/students/student-123', search: '', hash: '' }),
+    { pathname: '/students/student-123', search: '', hash: '' },
+  )
+  assert.deepEqual(
+    getPostLoginDestination({ pathname: '/skills/new', search: '', hash: '' }),
+    { pathname: '/skills/new', search: '', hash: '' },
+  )
+  assert.deepEqual(
+    getPostLoginDestination({ pathname: '/skills/mine', search: '', hash: '' }),
+    { pathname: '/skills/mine', search: '', hash: '' },
+  )
+  assert.deepEqual(
+    getPostLoginDestination({ pathname: '/about', search: '', hash: '' }),
+    { pathname: '/about', search: '', hash: '' },
+  )
   assert.equal(getPostLoginDestination({ pathname: '/auth' }), '/dashboard')
+  assert.equal(getPostLoginDestination({ pathname: '/students/a/b' }), '/dashboard')
   assert.equal(getPostLoginDestination({ pathname: 'https://example.com' }), '/dashboard')
   assert.equal(getPostLoginDestination(null), '/dashboard')
 })
