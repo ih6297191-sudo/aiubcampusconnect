@@ -16,11 +16,11 @@ export function createInitialUserProfile(user) {
 
   return {
     displayName: preferredName.length >= 2 ? preferredName : 'AIUB Student',
-    email: user.email,
     department: '',
     academicYear: '',
     learningGoals: [],
     offeredSkills: [],
+    published: false,
   }
 }
 
@@ -37,12 +37,13 @@ export function getProfileFormValues(profile) {
     academicYear: typeof profile.academicYear === 'string' ? profile.academicYear : '',
     learningGoals: listToText(profile.learningGoals),
     offeredSkills: listToText(profile.offeredSkills),
+    published: profile.published === true,
   }
 }
 
 function textToList(value) {
-  if (typeof value !== 'string') return []
-  return value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
+  if (typeof value !== 'string' || value.length === 0) return []
+  return value.split(/\r?\n/).map((item) => item.trim())
 }
 
 export function profileFormToData(form) {
@@ -52,6 +53,7 @@ export function profileFormToData(form) {
     academicYear: typeof form.academicYear === 'string' ? form.academicYear.trim() : '',
     learningGoals: textToList(form.learningGoals),
     offeredSkills: textToList(form.offeredSkills),
+    published: form.published === true,
   }
 }
 
@@ -66,11 +68,13 @@ export function validateProfileData(profile) {
     errors.displayName = `Enter a name between 2 and ${PROFILE_FIELD_LIMITS.displayName} characters.`
   }
   if (typeof profile.department !== 'string'
-    || profile.department.length > PROFILE_FIELD_LIMITS.department) {
+    || profile.department.length > PROFILE_FIELD_LIMITS.department
+    || (profile.department.length > 0 && !profile.department.trim())) {
     errors.department = `Department must be ${PROFILE_FIELD_LIMITS.department} characters or fewer.`
   }
   if (typeof profile.academicYear !== 'string'
-    || profile.academicYear.length > PROFILE_FIELD_LIMITS.academicYear) {
+    || profile.academicYear.length > PROFILE_FIELD_LIMITS.academicYear
+    || (profile.academicYear.length > 0 && !profile.academicYear.trim())) {
     errors.academicYear = `Academic year must be ${PROFILE_FIELD_LIMITS.academicYear} characters or fewer.`
   }
 
@@ -79,10 +83,15 @@ export function validateProfileData(profile) {
     if (!Array.isArray(values) || values.length > PROFILE_FIELD_LIMITS.listItems) {
       errors[field] = `Add no more than ${PROFILE_FIELD_LIMITS.listItems} items.`
     } else if (values.some((value) => typeof value !== 'string'
-      || value.trim().length === 0
-      || value.trim().length > PROFILE_FIELD_LIMITS.listItemLength)) {
+      || value !== value.trim()
+      || value.length === 0
+      || value.length > PROFILE_FIELD_LIMITS.listItemLength)) {
       errors[field] = `Each item must contain text and be no more than ${PROFILE_FIELD_LIMITS.listItemLength} characters.`
     }
+  }
+
+  if (profile.published !== undefined && typeof profile.published !== 'boolean') {
+    errors.published = 'Choose whether your profile is visible in Explore.'
   }
 
   return errors
@@ -100,6 +109,7 @@ export function normalizeProfileData(profile) {
     academicYear: profile.academicYear.trim(),
     learningGoals: profile.learningGoals.map((item) => item.trim()),
     offeredSkills: profile.offeredSkills.map((item) => item.trim()),
+    published: profile.published === true,
   }
 }
 

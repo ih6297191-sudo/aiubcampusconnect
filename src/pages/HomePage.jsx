@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import { Avatar, SkillTag } from '../components/UI.jsx'
-import { helpers } from '../data/demoData.js'
 
 const benefits = [
   { icon: 'users', title: 'Made for your campus', text: 'Meet fellow AIUB students who understand your courses and campus life.' },
@@ -17,9 +16,25 @@ const howItWorks = [
 ]
 
 const rotatingWords = ['learn', 'build', 'grow']
+const previewItems = [
+  {
+    id: 'share',
+    mark: '+',
+    title: 'Share what you know',
+    detail: 'Create a skill listing for classmates.',
+    tags: ['Offer a skill', 'Peer learning'],
+  },
+  {
+    id: 'discover',
+    mark: 'E',
+    title: 'Find a campus helper',
+    detail: 'Browse verified student profiles.',
+    tags: ['Student profiles', 'Skill exchange'],
+  },
+]
+const communityMarks = ['L', 'S', 'G', 'C']
 
 export default function HomePage() {
-  const previewHelpers = helpers.slice(0, 2)
   const [activeWord, setActiveWord] = useState(0)
 
   useEffect(() => {
@@ -48,7 +63,7 @@ export default function HomePage() {
             <p>Find a study partner, share a skill, and make campus learning feel a little more human.</p>
             <div className="home-hero__actions">
               <Link className="button button--primary" to="/explore">Find a helper <Icon name="arrow" size={17} /></Link>
-              <Link className="button button--outline" to="/profile">Offer your skills</Link>
+              <Link className="button button--outline" to="/skills/new">Offer your skills</Link>
             </div>
             <div className="home-hero__reassurance">
               <Icon name="shield" size={16} />
@@ -57,23 +72,23 @@ export default function HomePage() {
           </div>
           <div className="home-preview">
             <div className="preview-topline">
-              <div><span className="preview-overline">YOUR CAMPUS, CLOSER</span><strong>People who get it.</strong></div>
-              <span className="preview-live"><i /> DEMO</span>
+              <div><span className="preview-overline">YOUR CAMPUS, CLOSER</span><strong>Knowledge is all around you.</strong></div>
+              <span className="preview-live"><i /> PEER LEARNING</span>
             </div>
             <div className="preview-search"><Icon name="search" size={16} /> Find a skill to learn <span>⌕</span></div>
-            <div className="preview-label">A FEW STUDENTS TO GET YOU STARTED</div>
-            {previewHelpers.map((helper) => (
+            <div className="preview-label">WAYS TO TAKE PART</div>
+            {previewItems.map((item, index) => (
               <Link
                 className="preview-helper"
-                key={helper.id}
-                to={`/students/${helper.id}`}
-                aria-label={`View ${helper.name}'s student profile`}
+                key={item.id}
+                to={index === 0 ? '/skills/new' : '/explore'}
+                aria-label={item.title}
               >
-                <Avatar initials={helper.initials} tone={helper.tone} />
+                <Avatar initials={item.mark} tone={index === 0 ? 'teal' : 'blue'} />
                 <div className="preview-helper__info">
-                  <strong>{helper.name}</strong>
-                  <span>{helper.program} · {helper.year}</span>
-                  <div>{helper.skills.slice(0, 2).map((skill) => <SkillTag key={skill}>{skill}</SkillTag>)}</div>
+                  <strong>{item.title}</strong>
+                  <span>{item.detail}</span>
+                  <div>{item.tags.map((tag) => <SkillTag key={tag}>{tag}</SkillTag>)}</div>
                 </div>
                 <Icon name="chevron" size={17} />
               </Link>
@@ -133,8 +148,8 @@ export default function HomePage() {
             <div className="home-community__orbit home-community__orbit--outer" />
             <div className="home-community__orbit home-community__orbit--inner" />
             <div className="home-community__core"><Icon name="users" size={34} /></div>
-            {helpers.slice(0, 4).map((helper, index) => (
-              <span className={`home-community__avatar home-community__avatar--${index + 1}`} key={helper.id}>{helper.initials.slice(0, 1)}</span>
+            {communityMarks.map((mark, index) => (
+              <span className={`home-community__avatar home-community__avatar--${index + 1}`} key={mark}>{mark}</span>
             ))}
             <span className="home-community__tag home-community__tag--learn">Learn</span>
             <span className="home-community__tag home-community__tag--share">Share</span>

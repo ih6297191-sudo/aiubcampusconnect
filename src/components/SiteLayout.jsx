@@ -15,13 +15,14 @@ function Brand({ inverse = false }) {
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [isSigningOut, setIsSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState('')
   const {
     authState,
     isLoading,
     isVerifiedStudent,
-    profileInitializationError,
+    user,
     signOut,
   } = useFirebaseAuth()
   const studentProfileMatch = useMatch('/students/:studentId')
@@ -31,6 +32,7 @@ function Header() {
     ...(isVerifiedStudent
       ? [
           { to: '/dashboard', label: 'Dashboard' },
+          { to: '/dashboard#help-requests', label: 'Help requests' },
           { to: '/profile', label: 'My Profile' },
         ]
       : []),
@@ -39,6 +41,7 @@ function Header() {
 
   function closeMenu() {
     setMenuOpen(false)
+    setProfileMenuOpen(false)
   }
 
   async function handleSignOut() {
@@ -91,6 +94,37 @@ function Header() {
             {isLoading ? (
               <span className="primary-nav__auth-status" role="status">Checking account...</span>
             ) : isVerifiedStudent ? (
+              <div className="profile-menu">
+                <button
+                  className="profile-menu__trigger"
+                  type="button"
+                  aria-expanded={profileMenuOpen}
+                  aria-controls="profile-menu-options"
+                  onClick={() => setProfileMenuOpen((open) => !open)}
+                >
+                  <span className="profile-menu__avatar" aria-hidden="true">
+                    {(user?.displayName || user?.email || 'AI').trim().slice(0, 1).toUpperCase()}
+                  </span>
+                  <span>{user?.displayName?.trim() || 'My account'}</span>
+                  <Icon name="chevron" size={15} />
+                </button>
+                {profileMenuOpen && (
+                  <div className="profile-menu__options" id="profile-menu-options">
+                    <span className="profile-menu__email">{user?.email}</span>
+                    <Link to="/profile" onClick={closeMenu}>My profile</Link>
+                    <Link to="/skills/new" onClick={closeMenu}>Offer a skill</Link>
+                    <Link to="/skills/mine" onClick={closeMenu}>My skills</Link>
+                    <button type="button" onClick={handleSignOut} disabled={isSigningOut}>
+                      {isSigningOut ? 'Signing out...' : 'Log out'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : authState === AUTH_STATES.VERIFICATION_REQUIRED ? (
+              <Link className="button button--outline button--compact" to="/auth" onClick={closeMenu}>
+                Verify email
+              </Link>
+            ) : authState === AUTH_STATES.INELIGIBLE_ACCOUNT ? (
               <button
                 className="button button--outline button--compact"
                 type="button"
@@ -99,10 +133,6 @@ function Header() {
               >
                 {isSigningOut ? 'Signing out...' : 'Sign out'}
               </button>
-            ) : authState === AUTH_STATES.VERIFICATION_REQUIRED ? (
-              <Link className="button button--outline button--compact" to="/auth" onClick={closeMenu}>
-                Verify email
-              </Link>
             ) : (
               <>
                 <Link className="button button--outline button--compact" to="/auth" onClick={closeMenu}>
@@ -113,10 +143,8 @@ function Header() {
                 </Link>
               </>
             )}
-            {isVerifiedStudent && profileInitializationError && (
-              <p className="primary-nav__auth-error" role="alert">
-                Profile setup could not finish. Open My Profile to retry.
-              </p>
+            {authState === AUTH_STATES.INELIGIBLE_ACCOUNT && (
+              <p className="primary-nav__auth-error" role="status">AIUB student email required</p>
             )}
             {signOutError && <p className="primary-nav__auth-error" role="alert">{signOutError}</p>}
           </div>
@@ -143,6 +171,13 @@ function Footer() {
           <span>YOUR SPACE</span>
           <Link to="/dashboard">Dashboard</Link>
           <Link to="/profile">Student profile</Link>
+          <Link to="/skills/new">Offer a skill</Link>
+          <Link to="/skills/mine">My skills</Link>
+        </div>
+        <div className="site-footer__links">
+          <span>LEGAL</span>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/terms">Terms</Link>
         </div>
       </div>
       <div className="site-footer__bottom content-width">

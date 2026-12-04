@@ -8,14 +8,36 @@ import {
 } from '@firebase/rules-unit-testing'
 import {
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocs,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore'
-import { createUserProfileRepository } from '../src/firebase/userProfiles.js'
+import {
+  getMyProfile,
+  getPublicProfile,
+  getPublishedProfilesPage,
+  saveMyProfile,
+} from '../src/firebase/profileService.js'
+import {
+  createHelpRequest,
+  getMyHelpRequests,
+  transitionHelpRequest,
+  validateHelpRequest,
+} from '../src/firebase/helpRequestService.js'
+import { REPORT_CATEGORIES, submitReport, validateReport } from '../src/firebase/reportService.js'
+import {
+  createSkill,
+  getApprovedSkillsForOwners,
+  getApprovedSkillsForStudent,
+  getMySkills,
+  validateSkillForm,
+} from '../src/firebase/skillService.js'
 import {
   profileFormToData,
   validateProfileData,
@@ -52,12 +74,50 @@ function verifiedStudent(uid, displayName = 'Campus Student') {
   }
 }
 
+const validPublicProfile = (published = true) => ({
+  displayName: 'Campus Student',
+  department: 'Computer Science',
+  academicYear: '2nd year',
+  offeredSkills: ['Python'],
+  published,
+  updatedAt: serverTimestamp(),
+})
+
+const validSkill = (ownerUid, moderationStatus = 'pending') => ({
+  ownerUid,
+  title: 'Python study sessions',
+  description: 'Learn Python fundamentals with a classmate.',
+  category: 'Programming',
+  moderationStatus,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+})
+
+const skillWriteData = (overrides = {}) => ({
+  ...validSkill('skill-owner'),
+  createdAt: serverTimestamp(),
+  updatedAt: serverTimestamp(),
+  ...overrides,
+})
+
+const validHelpRequest = (requesterUid, helperUid, status = 'open') => ({
+  requesterUid,
+  helperUid,
+  skillId: '',
+  title: 'Help me study React',
+  description: 'Could we review component state together?',
+  status,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+})
+
 const editableProfile = {
   displayName: 'Updated Student',
   department: 'Computer Science',
   academicYear: '3rd year',
   learningGoals: ['React', 'Accessibility'],
   offeredSkills: ['Python', 'Figma'],
+  published: true,
 }
 
 before(async () => {
@@ -102,6 +162,279 @@ test('unverified or non-AIUB accounts cannot create private student profiles', a
     doc(otherDomain.firestore(), 'users/student-2'),
     validProfile('student@example.com'),
   ))
+})
+
+test('public profiles require verified-student, owner, or active-admin access', async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'publicProfiles/published-student'), validPublicProfile(true))
+    await setDoc(doc(context.firestore(), 'publicProfiles/private-student'), validPublicProfile(false))
+    await setDoc(doc(context.firestore(), 'adminUsers/admin-1'), { active: true })
+  })
+
+  const anonymous = testEnv.unauthenticatedContext()
+  await assertFails(getDoc(doc(anonymous.firestore(), 'publicProfiles/published-student')))
+
+  const verifiedStudentContext = testEnv.authenticatedContext('viewer-1', {
+    email: 'viewer@student.aiub.edu',
+    email_verified: true,
+  })
+  const publicProfile = await getPublicProfile('published-student', verifiedStudentContext.firestore())
+  assert.equal(publicProfile.displayName, 'Campus Student')
+  const publishedProfiles = await getPublishedProfilesPage(
+    { ...verifiedStudent('viewer-1'), email: 'viewer@student.aiub.edu' },
+    null,
+    verifiedStudentContext.firestore(),
+  )
+  assert.deepEqual(publishedProfiles.profiles.map((profile) => profile.id), ['published-student'])
+  assert.equal(publishedProfiles.hasMore, false)
+  await assertSucceeds(getDoc(doc(verifiedStudentContext.firestore(), 'publicProfiles/published-student')))
+  await assertFails(getDoc(doc(verifiedStudentContext.firestore(), 'publicProfiles/private-student')))
+
+  const unverifiedOwner = testEnv.authenticatedContext('private-student', {
+    email: 'private@student.aiub.edu',
+    email_verified: false,
+  })
+  await assertSucceeds(getDoc(doc(unverifiedOwner.firestore(), 'publicProfiles/private-student')))
+  await assertFails(getDoc(doc(unverifiedOwner.firestore(), 'publicProfiles/published-student')))
+
+  const admin = testEnv.authenticatedContext('admin-1', { admin: true })
+  await assertSucceeds(getDoc(doc(admin.firestore(), 'publicProfiles/private-student')))
+})
+
+test('published profile pagination returns at most 20 results and continues after the last document', async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    for (let index = 0; index < 21; index += 1) {
+      await setDoc(doc(context.firestore(), `publicProfiles/student-${index}`), {
+        ...validPublicProfile(true),
+        updatedAt: new Date(index * 1000),
+      })
+    }
+  })
+
+  const viewer = testEnv.authenticatedContext('viewer-1', {
+    email: 'viewer@student.aiub.edu',
+    email_verified: true,
+  })
+  const user = { ...verifiedStudent('viewer-1'), email: 'viewer@student.aiub.edu' }
+  const firstPage = await getPublishedProfilesPage(user, null, viewer.firestore())
+  const secondPage = await getPublishedProfilesPage(user, firstPage.cursor, viewer.firestore())
+
+  assert.equal(firstPage.profiles.length, 20)
+  assert.equal(firstPage.hasMore, true)
+  assert.equal(secondPage.profiles.length, 1)
+  assert.equal(secondPage.hasMore, false)
+  assert.equal(new Set([
+    ...firstPage.profiles.map(({ id }) => id),
+    ...secondPage.profiles.map(({ id }) => id),
+  ]).size, 21)
+})
+
+test('verified students can submit exact pending skill records and list only their own', async () => {
+  const student = testEnv.authenticatedContext('skill-owner', {
+    email: 'skill-owner@student.aiub.edu',
+    email_verified: true,
+  })
+  const user = verifiedStudent('skill-owner')
+  const form = {
+    title: 'Python study sessions',
+    description: 'Learn Python fundamentals with a classmate.',
+    category: 'Programming',
+  }
+  const created = await createSkill(user, form, student.firestore())
+  const saved = (await getDoc(doc(student.firestore(), `skills/${created.id}`))).data()
+  const mySkills = await getMySkills(user, student.firestore())
+
+  assert.deepEqual(Object.keys(saved).sort(), [
+    'category',
+    'createdAt',
+    'description',
+    'moderationStatus',
+    'ownerUid',
+    'title',
+    'updatedAt',
+  ])
+  assert.equal(saved.ownerUid, user.uid)
+  assert.equal(saved.moderationStatus, 'pending')
+  assert.equal(mySkills[0].id, created.id)
+  assert.ok(saved.createdAt)
+  assert.ok(saved.updatedAt)
+})
+
+test('skill form validation enforces title, description, and shared categories', () => {
+  assert.deepEqual(validateSkillForm({
+    title: 'Python',
+    description: 'Learn Python fundamentals.',
+    category: 'Programming',
+  }), {})
+  assert.ok(validateSkillForm({
+    title: 'Py',
+    description: 'Too short',
+    category: 'Unknown',
+  }).title)
+  assert.ok(validateSkillForm({
+    title: 'T'.repeat(81),
+    description: 'D'.repeat(501),
+    category: 'Programming',
+  }).description)
+})
+
+test('Firestore rules reject skill writes with missing, malformed, or extra fields', async () => {
+  const student = testEnv.authenticatedContext('skill-owner', {
+    email: 'skill-owner@student.aiub.edu',
+    email_verified: true,
+  })
+  const firestore = student.firestore()
+  const missingTitle = skillWriteData()
+  delete missingTitle.title
+
+  const invalidSkills = [
+    missingTitle,
+    skillWriteData({ title: 42 }),
+    skillWriteData({ title: 'AB' }),
+    skillWriteData({ title: 'T'.repeat(81) }),
+    skillWriteData({ description: 'Too short' }),
+    skillWriteData({ description: 'D'.repeat(501) }),
+    skillWriteData({ category: 'Unknown' }),
+    skillWriteData({ unexpected: true }),
+  ]
+
+  for (const [index, skill] of invalidSkills.entries()) {
+    await assertFails(setDoc(doc(firestore, `skills/invalid-${index}`), skill))
+  }
+})
+
+test('Firestore rules accept skill title and description boundary values', async () => {
+  const student = testEnv.authenticatedContext('skill-owner', {
+    email: 'skill-owner@student.aiub.edu',
+    email_verified: true,
+  })
+  const firestore = student.firestore()
+  const boundarySkills = [
+    skillWriteData({ title: 'T'.repeat(3), description: 'D'.repeat(10) }),
+    skillWriteData({ title: 'T'.repeat(80), description: 'D'.repeat(500) }),
+  ]
+
+  for (const [index, skill] of boundarySkills.entries()) {
+    await assertSucceeds(setDoc(doc(firestore, `skills/boundary-${index}`), skill))
+  }
+})
+
+test('Firestore rules reject pending skill updates that remove or corrupt fields', async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'skills/update-validation'), validSkill('skill-owner'))
+  })
+
+  const owner = testEnv.authenticatedContext('skill-owner', {
+    email: 'skill-owner@student.aiub.edu',
+    email_verified: true,
+  })
+  const skillReference = doc(owner.firestore(), 'skills/update-validation')
+
+  await assertFails(updateDoc(skillReference, {
+    title: deleteField(),
+    updatedAt: serverTimestamp(),
+  }))
+  await assertFails(updateDoc(skillReference, {
+    description: 42,
+    updatedAt: serverTimestamp(),
+  }))
+  await assertFails(updateDoc(skillReference, {
+    createdAt: new Date(0),
+    updatedAt: serverTimestamp(),
+  }))
+  await assertFails(updateDoc(skillReference, {
+    ownerUid: 'another-student',
+    updatedAt: serverTimestamp(),
+  }))
+})
+
+test('owners can read their own pending skills while another student cannot', async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'skills/pending-skill'), validSkill('skill-owner'))
+  })
+
+  const owner = testEnv.authenticatedContext('skill-owner', {
+    email: 'skill-owner@student.aiub.edu',
+    email_verified: true,
+  })
+  const otherStudent = testEnv.authenticatedContext('other-student', {
+    email: 'other-student@student.aiub.edu',
+    email_verified: true,
+  })
+
+  await assertSucceeds(getDoc(doc(owner.firestore(), 'skills/pending-skill')))
+  await assertSucceeds(getDocs(query(
+    collection(owner.firestore(), 'skills'),
+    where('ownerUid', '==', 'skill-owner'),
+  )))
+  await assertFails(getDoc(doc(otherStudent.firestore(), 'skills/pending-skill')))
+  await assertFails(getDocs(query(
+    collection(otherStudent.firestore(), 'skills'),
+    where('ownerUid', '==', 'skill-owner'),
+  )))
+})
+
+test('anonymous users cannot read approved skills but verified students can', async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'skills/approved-skill'), validSkill('skill-owner', 'approved'))
+  })
+
+  const anonymous = testEnv.unauthenticatedContext()
+  const viewer = testEnv.authenticatedContext('skill-viewer', {
+    email: 'skill-viewer@student.aiub.edu',
+    email_verified: true,
+  })
+  await assertFails(getDoc(doc(anonymous.firestore(), 'skills/approved-skill')))
+  await assertSucceeds(getDoc(doc(viewer.firestore(), 'skills/approved-skill')))
+  const approvedSkills = await getApprovedSkillsForStudent('skill-owner', viewer.firestore())
+  assert.deepEqual(approvedSkills.map(({ id }) => id), ['approved-skill'])
+  const skillsForExplore = await getApprovedSkillsForOwners(
+    verifiedStudent('skill-viewer'),
+    ['skill-owner'],
+    viewer.firestore(),
+  )
+  assert.deepEqual(skillsForExplore.map(({ id }) => id), ['approved-skill'])
+})
+
+test('students cannot approve their own pending skills', async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'skills/self-approved'), validSkill('skill-owner'))
+  })
+
+  const owner = testEnv.authenticatedContext('skill-owner', {
+    email: 'skill-owner@student.aiub.edu',
+    email_verified: true,
+  })
+  await assertFails(updateDoc(doc(owner.firestore(), 'skills/self-approved'), {
+    moderationStatus: 'approved',
+    updatedAt: serverTimestamp(),
+  }))
+})
+
+test('public profile writes enforce their exact field shape and list limits', async () => {
+  const student = testEnv.authenticatedContext('student-1', {
+    email: 'student-1@student.aiub.edu',
+    email_verified: true,
+  })
+  const reference = doc(student.firestore(), 'publicProfiles/student-1')
+
+  await assertSucceeds(setDoc(reference, validPublicProfile()))
+  await assertFails(setDoc(reference, {
+    ...validPublicProfile(),
+    email: 'student-1@student.aiub.edu',
+  }))
+  await assertFails(setDoc(reference, {
+    ...validPublicProfile(),
+    displayName: 'A',
+  }))
+  await assertFails(setDoc(reference, {
+    ...validPublicProfile(),
+    offeredSkills: Array.from({ length: 21 }, () => 'Python'),
+  }))
+  await assertFails(setDoc(reference, {
+    ...validPublicProfile(),
+    offeredSkills: ['   '],
+  }))
 })
 
 test('Firestore rules reject malformed profile fields and list entries', async () => {
@@ -180,32 +513,52 @@ test('Firestore rules accept profile values at the allowed field limits', async 
   ))
 })
 
-test('verified users get a missing profile initialized with allowed defaults', async () => {
+test('profile saving creates exact private and public documents atomically', async () => {
   const student = testEnv.authenticatedContext('student-1', {
     email: 'student-1@student.aiub.edu',
     email_verified: true,
   })
   const user = verifiedStudent('student-1', 'Amina Rahman')
-  const profiles = createUserProfileRepository(student.firestore())
+  const firestore = student.firestore()
 
-  assert.equal(await profiles.getUserProfile(user), null)
-  await Promise.all([
-    profiles.ensureUserProfile(user),
-    profiles.ensureUserProfile(user),
+  assert.equal(await getMyProfile(user, firestore), null)
+  const profile = await saveMyProfile(user, {
+    displayName: 'Amina Rahman',
+    department: '',
+    academicYear: '',
+    learningGoals: [],
+    offeredSkills: [],
+  }, firestore)
+  const publicProfile = (await getDoc(doc(firestore, 'publicProfiles/student-1'))).data()
+
+  assert.deepEqual(Object.keys(profile).sort(), [
+    'academicYear',
+    'createdAt',
+    'department',
+    'displayName',
+    'email',
+    'learningGoals',
+    'offeredSkills',
+    'updatedAt',
   ])
-  const profile = await profiles.getUserProfile(user)
-
   assert.equal(profile.displayName, 'Amina Rahman')
   assert.equal(profile.email, user.email)
-  assert.equal(profile.department, '')
-  assert.equal(profile.academicYear, '')
   assert.deepEqual(profile.learningGoals, [])
   assert.deepEqual(profile.offeredSkills, [])
   assert.ok(profile.createdAt)
   assert.ok(profile.updatedAt)
+  assert.deepEqual(Object.keys(publicProfile).sort(), [
+    'academicYear',
+    'department',
+    'displayName',
+    'offeredSkills',
+    'published',
+    'updatedAt',
+  ])
+  assert.equal(publicProfile.published, false)
 })
 
-test('profile initialization preserves an existing document', async () => {
+test('profile saving preserves the existing private document fields', async () => {
   const student = testEnv.authenticatedContext('student-1', {
     email: 'student-1@student.aiub.edu',
     email_verified: true,
@@ -220,13 +573,11 @@ test('profile initialization preserves an existing document', async () => {
   }
   await assertSucceeds(setDoc(profileReference, existingProfile))
 
-  const profiles = createUserProfileRepository(student.firestore())
-  await profiles.ensureUserProfile(user)
-  const loadedProfile = await profiles.getUserProfile(user)
+  const loadedProfile = await saveMyProfile(user, editableProfile, student.firestore())
 
-  assert.equal(loadedProfile.displayName, 'Existing Profile Name')
-  assert.equal(loadedProfile.department, 'Business Administration')
-  assert.deepEqual(loadedProfile.learningGoals, ['Public speaking'])
+  assert.equal(loadedProfile.displayName, editableProfile.displayName)
+  assert.equal(loadedProfile.department, editableProfile.department)
+  assert.deepEqual(loadedProfile.learningGoals, editableProfile.learningGoals)
 })
 
 test('profile updates change only editable fields and preserve email and createdAt', async () => {
@@ -235,21 +586,22 @@ test('profile updates change only editable fields and preserve email and created
     email_verified: true,
   })
   const user = verifiedStudent('student-1')
-  const profiles = createUserProfileRepository(student.firestore())
-  await profiles.ensureUserProfile(user)
-  const before = await profiles.getUserProfile(user)
+  await saveMyProfile(user, editableProfile, student.firestore())
+  const before = await getMyProfile(user, student.firestore())
 
-  await profiles.updateUserProfile(user, editableProfile)
-  const after = await profiles.getUserProfile(user)
+  const nextProfile = { ...editableProfile, displayName: 'Updated Student Again' }
+  const after = await saveMyProfile(user, nextProfile, student.firestore())
+  const publicProfile = (await getDoc(doc(student.firestore(), 'publicProfiles/student-1'))).data()
 
-  assert.equal(after.displayName, editableProfile.displayName)
-  assert.equal(after.department, editableProfile.department)
+  assert.equal(after.displayName, nextProfile.displayName)
+  assert.equal(after.department, nextProfile.department)
   assert.equal(after.academicYear, editableProfile.academicYear)
   assert.deepEqual(after.learningGoals, editableProfile.learningGoals)
   assert.deepEqual(after.offeredSkills, editableProfile.offeredSkills)
   assert.equal(after.email, user.email)
   assert.equal(after.createdAt.toMillis(), before.createdAt.toMillis())
   assert.ok(after.updatedAt.toMillis() >= before.updatedAt.toMillis())
+  assert.equal(publicProfile.published, true)
 })
 
 test('profile input conversion and validation reject invalid data', async () => {
@@ -257,7 +609,7 @@ test('profile input conversion and validation reject invalid data', async () => 
     displayName: '  Campus Student  ',
     department: 'Computer Science',
     academicYear: '2nd year',
-    learningGoals: 'React\n\nAccessibility ',
+    learningGoals: 'React\nAccessibility ',
     offeredSkills: 'Python\nFigma',
   })
   assert.deepEqual(parsed, {
@@ -266,6 +618,7 @@ test('profile input conversion and validation reject invalid data', async () => 
     academicYear: '2nd year',
     learningGoals: ['React', 'Accessibility'],
     offeredSkills: ['Python', 'Figma'],
+    published: false,
   })
 
   const invalidProfile = {
@@ -288,15 +641,24 @@ test('profile input conversion and validation reject invalid data', async () => 
     ...editableProfile,
     offeredSkills: ['S'.repeat(121)],
   }).offeredSkills)
+  assert.ok(validateProfileData({
+    ...editableProfile,
+    learningGoals: [''],
+  }).learningGoals)
+  assert.deepEqual(profileFormToData({
+    displayName: 'Campus Student',
+    department: '',
+    academicYear: '',
+    learningGoals: 'React\n\nAccessibility',
+    offeredSkills: '',
+  }).learningGoals, ['React', '', 'Accessibility'])
 
   const student = testEnv.authenticatedContext('student-1', {
     email: 'student-1@student.aiub.edu',
     email_verified: true,
   })
-  const profiles = createUserProfileRepository(student.firestore())
-  await profiles.ensureUserProfile(verifiedStudent('student-1'))
   await assert.rejects(
-    profiles.updateUserProfile(verifiedStudent('student-1'), invalidProfile),
+    saveMyProfile(verifiedStudent('student-1'), invalidProfile, student.firestore()),
     /Profile details are invalid/,
   )
 })
@@ -309,13 +671,12 @@ test('unauthenticated and unverified profile access is rejected', async () => {
     email: 'student-1@student.aiub.edu',
     email_verified: false,
   })
-  const profiles = createUserProfileRepository(student.firestore())
   await assert.rejects(
-    profiles.ensureUserProfile({
+    getMyProfile({
       uid: 'student-1',
       email: 'student-1@student.aiub.edu',
       emailVerified: false,
-    }),
+    }, student.firestore()),
     /Only verified/,
   )
 })
@@ -335,10 +696,9 @@ test('a student cannot load or update another user profile through the repositor
     email: 'student-2@student.aiub.edu',
     email_verified: true,
   })
-  const attackerProfiles = createUserProfileRepository(attacker.firestore())
 
-  await assertFails(attackerProfiles.getUserProfile(victimUser))
-  await assertFails(attackerProfiles.updateUserProfile(victimUser, editableProfile))
+  await assertFails(getMyProfile(victimUser, attacker.firestore()))
+  await assertFails(saveMyProfile(victimUser, editableProfile, attacker.firestore()))
 })
 
 test('students cannot change protected profile fields or write another UID path', async () => {
@@ -397,6 +757,225 @@ test('students cannot add role fields or write admin records', async () => {
   }))
 })
 
+test('verified students create exact help requests and query only their participant records', async () => {
+  const requester = verifiedStudent('requester')
+  const helper = verifiedStudent('helper')
+  const requesterContext = testEnv.authenticatedContext(requester.uid, {
+    email: requester.email,
+    email_verified: true,
+  })
+  const helperContext = testEnv.authenticatedContext(helper.uid, {
+    email: helper.email,
+    email_verified: true,
+  })
+  const created = await createHelpRequest(requester, {
+    helperUid: helper.uid,
+    title: 'Help me study React',
+    description: 'Could we review component state together?',
+  }, requesterContext.firestore())
+  const storedRequest = await getDoc(doc(requesterContext.firestore(), `helpRequests/${created.id}`))
+
+  assert.equal(storedRequest.exists(), true)
+  assert.deepEqual(Object.keys(storedRequest.data()).sort(), [
+    'createdAt',
+    'description',
+    'helperUid',
+    'requesterUid',
+    'skillId',
+    'status',
+    'title',
+    'updatedAt',
+  ])
+  assert.equal(storedRequest.data().skillId, '')
+  assert.equal(storedRequest.data().status, 'open')
+  assert.equal((await getMyHelpRequests(requester, 'sent', requesterContext.firestore())).length, 1)
+  assert.equal((await getMyHelpRequests(helper, 'received', helperContext.firestore())).length, 1)
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'skills/approved-skill'), validSkill(helper.uid, 'approved'))
+  })
+  const skillRequest = await createHelpRequest(requester, {
+    helperUid: helper.uid,
+    skillId: 'approved-skill',
+    title: 'Help me study Python',
+    description: 'Could you explain how Python lists work?',
+  }, requesterContext.firestore())
+  assert.equal((await getDoc(doc(requesterContext.firestore(), `helpRequests/${skillRequest.id}`))).data().skillId, 'approved-skill')
+  await assertFails(createHelpRequest(requester, {
+    helperUid: 'different-helper',
+    skillId: 'approved-skill',
+    title: 'Help me study Python',
+    description: 'Could you explain how Python lists work?',
+  }, requesterContext.firestore()))
+
+  const invalidQuery = query(
+    collection(helperContext.firestore(), 'helpRequests'),
+    where('requesterUid', '==', requester.uid),
+  )
+  await assertFails(getDocs(invalidQuery))
+  await assert.rejects(
+    createHelpRequest(requester, {
+      helperUid: requester.uid,
+      title: 'Help me study React',
+      description: 'Could we review component state together?',
+    }, requesterContext.firestore()),
+    /yourself/,
+  )
+  assert.deepEqual(validateHelpRequest({ title: ' x ', description: 'short' }), {
+    title: 'Title must be 3-100 characters.',
+    description: 'Description must be 10-600 characters.',
+  })
+})
+
+test('help request updates allow only participant status transitions and contact notes', async () => {
+  const requestId = 'request-1'
+  const requester = verifiedStudent('requester')
+  const helper = verifiedStudent('helper')
+  const requesterContext = testEnv.authenticatedContext(requester.uid, {
+    email: requester.email,
+    email_verified: true,
+  })
+  const helperContext = testEnv.authenticatedContext(helper.uid, {
+    email: helper.email,
+    email_verified: true,
+  })
+  const strangerContext = testEnv.authenticatedContext('stranger', {
+    email: 'stranger@student.aiub.edu',
+    email_verified: true,
+  })
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), `helpRequests/${requestId}`), validHelpRequest(requester.uid, helper.uid))
+  })
+
+  const helperRequest = { id: requestId, ...validHelpRequest(requester.uid, helper.uid) }
+  await assertFails(getDoc(doc(strangerContext.firestore(), `helpRequests/${requestId}`)))
+  await assertFails(updateDoc(doc(strangerContext.firestore(), `helpRequests/${requestId}`), {
+    status: 'accepted',
+    updatedAt: serverTimestamp(),
+  }))
+  await assertFails(updateDoc(doc(requesterContext.firestore(), `helpRequests/${requestId}`), {
+    status: 'accepted',
+    updatedAt: serverTimestamp(),
+  }))
+  await assertFails(updateDoc(doc(helperContext.firestore(), `helpRequests/${requestId}`), {
+    title: 'Changed title',
+    updatedAt: serverTimestamp(),
+  }))
+  await assertFails(updateDoc(doc(helperContext.firestore(), `helpRequests/${requestId}`), {
+    status: 'completed',
+    updatedAt: serverTimestamp(),
+  }))
+  await assertFails(updateDoc(doc(helperContext.firestore(), `helpRequests/${requestId}`), {
+    status: 'accepted',
+    helperContactNote: 'x'.repeat(201),
+    updatedAt: serverTimestamp(),
+  }))
+
+  await assertSucceeds(transitionHelpRequest(
+    helper,
+    helperRequest,
+    'accepted',
+    'Meet in the library',
+    helperContext.firestore(),
+  ))
+  await assertSucceeds(transitionHelpRequest(
+    helper,
+    { ...helperRequest, status: 'accepted' },
+    'completed',
+    '',
+    helperContext.firestore(),
+  ))
+  await assertFails(updateDoc(doc(helperContext.firestore(), `helpRequests/${requestId}`), {
+    status: 'open',
+    updatedAt: serverTimestamp(),
+  }))
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'helpRequests/request-decline'), validHelpRequest(requester.uid, helper.uid))
+    await setDoc(doc(context.firestore(), 'helpRequests/request-cancel'), validHelpRequest(requester.uid, helper.uid))
+  })
+  await assertSucceeds(transitionHelpRequest(
+    helper,
+    { id: 'request-decline', ...validHelpRequest(requester.uid, helper.uid) },
+    'declined',
+    '',
+    helperContext.firestore(),
+  ))
+  await assertSucceeds(transitionHelpRequest(
+    requester,
+    { id: 'request-cancel', ...validHelpRequest(requester.uid, helper.uid) },
+    'cancelled',
+    '',
+    requesterContext.firestore(),
+  ))
+})
+
+test('verified students submit exact reports and invalid reports are rejected', async () => {
+  const reporter = verifiedStudent('reporter')
+  const helper = verifiedStudent('report-helper')
+  const reporterContext = testEnv.authenticatedContext(reporter.uid, {
+    email: reporter.email,
+    email_verified: true,
+  })
+  const helperContext = testEnv.authenticatedContext(helper.uid, {
+    email: helper.email,
+    email_verified: true,
+  })
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'helpRequests/report-target'), validHelpRequest('requester', helper.uid))
+  })
+  const report = await submitReport(reporter, {
+    targetType: 'student',
+    targetId: 'reported-student',
+    category: REPORT_CATEGORIES[0],
+    details: 'This profile appears to contain misleading information.',
+  }, reporterContext.firestore())
+  const storedReport = await getDoc(doc(reporterContext.firestore(), `reports/${report.id}`))
+
+  assert.equal(storedReport.exists(), true)
+  assert.deepEqual(Object.keys(storedReport.data()).sort(), [
+    'category',
+    'createdAt',
+    'details',
+    'reporterUid',
+    'status',
+    'targetId',
+    'targetType',
+  ])
+  assert.equal(storedReport.data().status, 'open')
+  await assertSucceeds(submitReport(helper, {
+    targetType: 'helpRequest',
+    targetId: 'report-target',
+    category: REPORT_CATEGORIES[1],
+    details: 'This request made me uncomfortable.',
+  }, helperContext.firestore()))
+  await assertFails(submitReport(reporter, {
+    targetType: 'helpRequest',
+    targetId: 'report-target',
+    category: REPORT_CATEGORIES[1],
+    details: 'I am not the helper for this request.',
+  }, reporterContext.firestore()))
+  assert.deepEqual(validateReport({
+    targetType: 'student',
+    targetId: 'student-1',
+    category: '',
+    details: 'x'.repeat(501),
+  }), {
+    category: 'Choose a report category.',
+    details: 'Add details between 1 and 500 characters.',
+  })
+  await assert.rejects(
+    submitReport(reporter, {
+      targetType: 'student',
+      targetId: 'student-1',
+      category: 'Unknown',
+      details: 'A report with an invalid category.',
+    }, reporterContext.firestore()),
+    /invalid/,
+  )
+})
+
 test('an admin claim without an active server-managed record grants no access', async () => {
   const claimedAdmin = testEnv.authenticatedContext('admin-1', {
     admin: true,
@@ -407,7 +986,7 @@ test('an admin claim without an active server-managed record grants no access', 
   await assertFails(getDoc(doc(claimedAdmin.firestore(), 'platformStats/current')))
 })
 
-test('active admins can read protected collections but cannot write audit logs', async () => {
+test('active admins cannot read private user documents or list users', async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), 'adminUsers/admin-1'), {
       active: true,
@@ -426,7 +1005,8 @@ test('active admins can read protected collections but cannot write audit logs',
     email_verified: true,
   })
 
-  await assertSucceeds(getDocs(collection(admin.firestore(), 'users')))
+  await assertFails(getDoc(doc(admin.firestore(), 'users/student-1')))
+  await assertFails(getDocs(collection(admin.firestore(), 'users')))
   await assertFails(setDoc(doc(admin.firestore(), 'adminActivityLogs/log-1'), {
     actorUid: 'admin-1',
     action: 'manual-write',

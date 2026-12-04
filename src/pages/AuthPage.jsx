@@ -303,7 +303,7 @@ export default function AuthPage() {
                   {authState === AUTH_STATES.VERIFICATION_REQUIRED
                     ? 'Your account is signed in, but student access stays locked until you verify your email. Check your inbox and spam folder.'
                     : authState === AUTH_STATES.VERIFIED_STUDENT
-                      ? 'Your student access is enabled. Your profile is available; dashboard data is still in demo mode.'
+                      ? 'Your student access is enabled. Complete your profile to start using CampusConnect.'
                       : 'This account cannot access student features. Sign out and use your @student.aiub.edu account.'}
                 </p>
                 {displayedNotice && (
@@ -415,6 +415,11 @@ export default function AuthPage() {
                       role={displayedNoticeType === 'error' ? 'alert' : 'status'}
                     >
                       <Icon name={displayedNoticeType === 'error' ? 'close' : 'check'} size={16} />{displayedNotice}
+                    </p>
+                  )}
+                  {isRegister && (
+                    <p className="auth-consent">
+                      By creating an account, you agree to our <Link to="/terms">Terms</Link> and acknowledge our <Link to="/privacy">Privacy notice</Link>.
                     </p>
                   )}
                   <button className="button button--primary auth-submit" type="submit" disabled={isSubmitting}>

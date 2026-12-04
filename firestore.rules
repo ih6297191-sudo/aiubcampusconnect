@@ -23,6 +23,147 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.active == true;
     }
 
+    function validHelpRequestSkill(data) {
+      return data.skillId == ''
+        || (exists(/databases/$(database)/documents/skills/$(data.skillId))
+          && get(/databases/$(database)/documents/skills/$(data.skillId)).data.ownerUid == data.helperUid
+          && get(/databases/$(database)/documents/skills/$(data.skillId)).data.moderationStatus == 'approved');
+    }
+
+    function validSkill(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'title',
+          'description',
+          'category',
+          'moderationStatus',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'title',
+          'description',
+          'category',
+          'moderationStatus',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerUid is string
+        && data.title is string
+        && data.title.size() >= 3
+        && data.title.size() <= 80
+        && !data.title.matches('\\s*')
+        && data.description is string
+        && data.description.size() >= 10
+        && data.description.size() <= 500
+        && !data.description.matches('\\s*')
+        && data.category in [
+          'Programming',
+          'Mathematics',
+          'Design',
+          'Languages',
+          'Science'
+        ]
+        && data.moderationStatus is string
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validHelpRequest(data) {
+      return data.keys().hasAll([
+          'requesterUid',
+          'helperUid',
+          'skillId',
+          'title',
+          'description',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'requesterUid',
+          'helperUid',
+          'skillId',
+          'title',
+          'description',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.requesterUid == request.auth.uid
+        && data.helperUid is string
+        && data.helperUid.size() > 0
+        && data.helperUid != data.requesterUid
+        && data.skillId is string
+        && data.title is string
+        && data.title.size() >= 3
+        && data.title.size() <= 100
+        && !data.title.matches('\\s*')
+        && data.description is string
+        && data.description.size() >= 10
+        && data.description.size() <= 600
+        && !data.description.matches('\\s*')
+        && data.status == 'open'
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && validHelpRequestSkill(data);
+    }
+
+    function validHelpRequestUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return request.resource.data.keys().hasAll([
+          'requesterUid',
+          'helperUid',
+          'skillId',
+          'title',
+          'description',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'requesterUid',
+          'helperUid',
+          'skillId',
+          'title',
+          'description',
+          'status',
+          'createdAt',
+          'updatedAt',
+          'helperContactNote'
+        ])
+        && changed.hasOnly(['status', 'updatedAt', 'helperContactNote'])
+        && request.resource.data.updatedAt == request.time
+        && (!request.resource.data.keys().hasAny(['helperContactNote'])
+          || (request.resource.data.helperContactNote is string
+            && request.resource.data.helperContactNote.size() <= 200))
+        && (
+          (request.auth.uid == resource.data.helperUid
+            && (
+              (resource.data.status == 'open'
+                && request.resource.data.status in ['accepted', 'declined']
+                && (!changed.hasAny(['helperContactNote'])
+                  || request.resource.data.status == 'accepted'))
+              || (resource.data.status == 'accepted'
+                && request.resource.data.status == 'completed'
+                && !changed.hasAny(['helperContactNote']))
+            ))
+          || (request.auth.uid == resource.data.requesterUid
+            && resource.data.status == 'open'
+            && request.resource.data.status == 'cancelled'
+            && !changed.hasAny(['helperContactNote']))
+        );
+    }
+
+    function validReportTarget(data) {
+      return (data.targetType == 'student'
+          && data.targetId != request.auth.uid)
+        || (data.targetType == 'helpRequest'
+          && exists(/databases/$(database)/documents/helpRequests/$(data.targetId))
+          && get(/databases/$(database)/documents/helpRequests/$(data.targetId)).data.helperUid == request.auth.uid);
+    }
+
     function validStringListItem(values, index) {
       return values.size() <= index || values[index] is string;
     }
@@ -99,9 +240,42 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function validPublicStudentProfile(data) {
+      return data.keys().hasAll([
+          'displayName',
+          'department',
+          'academicYear',
+          'offeredSkills',
+          'published',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'displayName',
+          'department',
+          'academicYear',
+          'offeredSkills',
+          'published',
+          'updatedAt'
+        ])
+        && data.displayName is string
+        && data.displayName.size() >= 2
+        && data.displayName.size() <= 80
+        && data.displayName.matches('[^\\s\\p{Z}\\x{FEFF}].*[^\\s\\p{Z}\\x{FEFF}]')
+        && data.department is string
+        && data.department.size() <= 120
+        && (data.department.size() == 0 || !data.department.matches('\\s*'))
+        && data.academicYear is string
+        && data.academicYear.size() <= 40
+        && (data.academicYear.size() == 0 || !data.academicYear.matches('\\s*'))
+        && validStringList(data.offeredSkills)
+        && data.published is bool
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
     match /users/{userId} {
-      allow get: if (verifiedStudent() && request.auth.uid == userId) || activeAdmin();
-      allow list: if activeAdmin();
+      allow get: if verifiedStudent() && request.auth.uid == userId;
+      allow list: if false;
       allow create: if verifiedStudent()
         && request.auth.uid == userId
         && validStudentProfile(request.resource.data)
@@ -129,33 +303,12 @@ service cloud.firestore {
     }
 
     match /publicProfiles/{userId} {
-      allow read: if resource.data.published == true
+      allow read: if (verifiedStudent() && resource.data.published == true)
         || (signedIn() && request.auth.uid == userId)
         || activeAdmin();
       allow create: if verifiedStudent()
         && request.auth.uid == userId
-        && request.resource.data.keys().hasAll([
-          'displayName',
-          'department',
-          'academicYear',
-          'offeredSkills',
-          'published',
-          'updatedAt'
-        ])
-        && request.resource.data.keys().hasOnly([
-          'displayName',
-          'department',
-          'academicYear',
-          'offeredSkills',
-          'published',
-          'updatedAt'
-        ])
-        && request.resource.data.displayName is string
-        && request.resource.data.department is string
-        && request.resource.data.academicYear is string
-        && request.resource.data.offeredSkills is list
-        && request.resource.data.published is bool
-        && request.resource.data.updatedAt == request.time;
+        && validPublicStudentProfile(request.resource.data);
       allow update: if verifiedStudent()
         && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -166,31 +319,27 @@ service cloud.firestore {
           'published',
           'updatedAt'
         ])
-        && request.resource.data.updatedAt == request.time;
+        && validPublicStudentProfile(request.resource.data);
       allow delete: if false;
     }
 
     match /skills/{skillId} {
-      allow read: if resource.data.moderationStatus == 'approved' || activeAdmin();
+      allow read: if (resource.data.moderationStatus == 'approved' && verifiedStudent())
+        || (signedIn() && resource.data.ownerUid == request.auth.uid)
+        || activeAdmin();
       allow create: if verifiedStudent()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.moderationStatus == 'pending'
-        && request.resource.data.keys().hasOnly([
-          'ownerUid',
-          'title',
-          'description',
-          'category',
-          'moderationStatus',
-          'createdAt',
-          'updatedAt'
-        ])
+        && validSkill(request.resource.data)
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
       allow update: if verifiedStudent()
         && resource.data.ownerUid == request.auth.uid
         && resource.data.moderationStatus == 'pending'
+        && validSkill(request.resource.data)
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.moderationStatus == resource.data.moderationStatus
+        && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'title',
           'description',
@@ -208,22 +357,9 @@ service cloud.firestore {
         || (verifiedStudent()
           && (resource.data.requesterUid == request.auth.uid
             || resource.data.helperUid == request.auth.uid));
-      allow create: if verifiedStudent()
-        && request.resource.data.requesterUid == request.auth.uid
-        && request.resource.data.status == 'open'
-        && request.resource.data.keys().hasOnly([
-          'requesterUid',
-          'helperUid',
-          'skillId',
-          'title',
-          'description',
-          'status',
-          'createdAt',
-          'updatedAt'
-        ])
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
-      allow update, delete: if false;
+      allow create: if verifiedStudent() && validHelpRequest(request.resource.data);
+      allow update: if verifiedStudent() && validHelpRequestUpdate();
+      allow delete: if false;
     }
 
     match /sessions/{sessionId} {
@@ -241,6 +377,30 @@ service cloud.firestore {
       allow create: if verifiedStudent()
         && request.resource.data.reporterUid == request.auth.uid
         && request.resource.data.status == 'open'
+        && request.resource.data.targetType in ['student', 'helpRequest']
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() > 0
+        && request.resource.data.category in [
+          'Spam or misleading',
+          'Harassment or bullying',
+          'Inappropriate content',
+          'Safety concern',
+          'Other'
+        ]
+        && request.resource.data.details is string
+        && request.resource.data.details.size() >= 1
+        && request.resource.data.details.size() <= 500
+        && !request.resource.data.details.matches('\\s*')
+        && validReportTarget(request.resource.data)
+        && request.resource.data.keys().hasAll([
+          'reporterUid',
+          'targetType',
+          'targetId',
+          'category',
+          'details',
+          'status',
+          'createdAt'
+        ])
         && request.resource.data.keys().hasOnly([
           'reporterUid',
           'targetType',

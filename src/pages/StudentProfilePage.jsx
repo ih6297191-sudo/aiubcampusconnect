@@ -1,77 +1,216 @@
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
-import { Avatar, DemoNotice, PageHeading, SectionCard, SkillTag } from '../components/UI.jsx'
-import { demoNote, helpers } from '../data/demoData.js'
+import HelpRequestForm from '../components/HelpRequestForm.jsx'
+import ProfileView from '../components/ProfileView.jsx'
+import ReportForm from '../components/ReportForm.jsx'
+import { PageHeading, SectionCard, SkillTag } from '../components/UI.jsx'
+import { useFirebaseAuth } from '../auth/useFirebaseAuth.js'
+import { getPublicProfile } from '../firebase/profileService.js'
+import { getApprovedSkillsForStudent } from '../firebase/skillService.js'
 import NotFoundPage from './NotFoundPage.jsx'
+
+function getPublicProfileErrorMessage(error) {
+  if (error?.code === 'permission-denied') {
+    return 'Firestore denied access to this profile or its approved skills. Confirm the latest rules are deployed.'
+  }
+  if (error?.code === 'unavailable' || error?.code === 'deadline-exceeded'
+    || error?.code === 'network-request-failed') {
+    return 'Could not reach Firestore. Check your connection and try again.'
+  }
+  return error?.message || 'Something went wrong while loading this student profile.'
+}
 
 export default function StudentProfilePage() {
   const { studentId } = useParams()
-  const student = helpers.find((helper) => helper.id === studentId)
+  const { user } = useFirebaseAuth()
+  const [requestTarget, setRequestTarget] = useState(null)
+  const [showReportForm, setShowReportForm] = useState(false)
+  const [result, setResult] = useState({
+    key: '',
+    status: 'loading',
+    profile: null,
+    skills: [],
+    error: '',
+  })
+  const [retryCount, setRetryCount] = useState(0)
+  const requestKey = `${studentId}:${retryCount}`
 
-  if (!student) {
+  useEffect(() => {
+    let isCurrent = true
+
+    async function loadProfile() {
+      let profile
+      try {
+        profile = await getPublicProfile(studentId)
+      } catch (error) {
+        if (!isCurrent) return
+        if (error?.code === 'permission-denied') {
+          setResult({ key: requestKey, status: 'missing', profile: null, skills: [], error: '' })
+        } else {
+          setResult({
+            key: requestKey,
+            status: 'error',
+            profile: null,
+            skills: [],
+            error: getPublicProfileErrorMessage(error),
+          })
+        }
+        return
+      }
+
+      if (!profile || profile.published !== true) {
+        if (isCurrent) setResult({ key: requestKey, status: 'missing', profile: null, skills: [], error: '' })
+        return
+      }
+
+      try {
+        const skills = await getApprovedSkillsForStudent(studentId)
+        if (isCurrent) setResult({ key: requestKey, status: 'ready', profile, skills, error: '' })
+      } catch (error) {
+        if (isCurrent) {
+          setResult({
+            key: requestKey,
+            status: 'error',
+            profile: null,
+            skills: [],
+            error: getPublicProfileErrorMessage(error),
+          })
+        }
+      }
+    }
+
+    void loadProfile()
+    return () => {
+      isCurrent = false
+    }
+  }, [requestKey, studentId])
+
+  if (result.key !== requestKey) {
+    return (
+      <div className="page-wrap content-width" role="status" aria-label="Loading student profile">
+        <div className="profile-skeleton">
+          <span />
+          <div><i /><i /><i /></div>
+        </div>
+        <div className="profile-skeleton profile-skeleton--card"><i /><i /><i /></div>
+      </div>
+    )
+  }
+
+  if (result.status === 'error') {
+    return (
+      <div className="page-wrap content-width">
+        <PageHeading eyebrow="STUDENT HELPER PROFILE" title="Student profile" />
+        <section className="panel profile-load-error">
+          <h2>We couldn't load this profile</h2>
+          <p role="alert">{result.error}</p>
+          <button className="button button--outline" type="button" onClick={() => setRetryCount((count) => count + 1)}>
+            Try again
+          </button>
+        </section>
+      </div>
+    )
+  }
+
+  if (result.status === 'missing' || !result.profile) {
     return (
       <NotFoundPage
         title="Student profile not found."
-        description="This student ID doesn’t match a demo helper. Browse the directory to find another student."
+        description="This student profile is not available. Browse the directory to find another student."
         backTo="/explore"
         linkText="Explore helpers"
       />
     )
   }
 
+  const approvedSkills = result.skills.filter((skill) => (
+    typeof skill.title === 'string' && typeof skill.category === 'string'
+  ))
+  const isOwnProfile = user?.uid === studentId
+
   return (
     <div className="page-wrap content-width">
       <PageHeading
         eyebrow="STUDENT HELPER PROFILE"
-        title={student.name}
-        description={student.headline}
-        actions={<Link className="button button--outline" to="/explore"><Icon name="search" size={16} /> Explore helpers</Link>}
+        title={result.profile.displayName}
+        description="A student profile from the CampusConnect community."
+        actions={(
+          <>
+            {!isOwnProfile && (
+              <>
+                <button
+                  className="button button--primary"
+                  type="button"
+                  onClick={() => setRequestTarget((target) => (target === '' ? null : ''))}
+                  aria-expanded={requestTarget === ''}
+                  aria-controls="general-help-request"
+                >
+                  <Icon name="message" size={16} /> Request help
+                </button>
+                <button
+                  className="button button--outline"
+                  type="button"
+                  onClick={() => setShowReportForm((open) => !open)}
+                  aria-expanded={showReportForm}
+                  aria-controls="student-report-form"
+                >
+                  Report
+                </button>
+              </>
+            )}
+            <Link className="button button--outline" to="/explore"><Icon name="search" size={16} /> Explore helpers</Link>
+          </>
+        )}
       />
-      <DemoNotice>{demoNote}</DemoNotice>
-      <section className="profile-hero panel">
-        <Avatar initials={student.initials} tone={student.tone} size="profile" />
-        <div className="profile-hero__identity">
-          <span className="profile-kicker"><Icon name="shield" size={14} /> AIUB STUDENT</span>
-          <h2>{student.name}</h2>
-          <p>{student.program} <span>·</span> {student.year}</p>
-          <span className={`availability availability--${student.status}`}>
-            <i />{student.availability}
-          </span>
+      {requestTarget === '' && (
+        <div id="general-help-request">
+          <HelpRequestForm helperUid={studentId} onClose={() => setRequestTarget(null)} />
         </div>
-        <div className="profile-hero__actions">
-          <span className="profile-visibility"><i /> Demo profile</span>
-          <span className="profile-demo-edit">Sample data</span>
+      )}
+      {showReportForm && !isOwnProfile && (
+        <div id="student-report-form">
+          <ReportForm targetType="student" targetId={studentId} onClose={() => setShowReportForm(false)} />
         </div>
-      </section>
-
-      <div className="profile-layout">
-        <div className="profile-column">
-          <SectionCard title="About">
-            <p className="profile-about">{student.bio}</p>
-          </SectionCard>
-          <SectionCard title="Skills I can share">
-            <div className="skill-list">
-              {student.skills.map((skill) => <SkillTag key={skill} tone="blue">{skill}</SkillTag>)}
-            </div>
-          </SectionCard>
-        </div>
-        <aside className="profile-column profile-sidebar">
-          <SectionCard title="Community rating">
-            <div className="reputation-score">
-              <span className="reputation-star"><Icon name="star" size={19} /></span>
-              <strong>{student.rating}</strong><span> / 5</span>
-              <small>Demo peer rating</small>
-            </div>
-          </SectionCard>
-          <SectionCard title="Help sessions completed">
-            <div className="reputation-score">
-              <span className="reputation-star"><Icon name="book" size={19} /></span>
-              <strong>{student.sessions}</strong>
-              <small>Sessions shared · Demo</small>
-            </div>
-          </SectionCard>
-        </aside>
-      </div>
+      )}
+      <ProfileView profile={result.profile} visibility="public" />
+      <SectionCard title="Approved skills">
+        {approvedSkills.length > 0 ? (
+          <div className="approved-skills-list">
+            {approvedSkills.map((skill) => (
+              <div className="approved-skill-item" key={skill.id}>
+                <div>
+                  <SkillTag>{skill.title}</SkillTag>
+                  <span>{skill.category}</span>
+                </div>
+                {!isOwnProfile && (
+                  <button
+                    className="button button--outline button--small"
+                    type="button"
+                    onClick={() => setRequestTarget((target) => (target === skill.id ? null : skill.id))}
+                    aria-expanded={requestTarget === skill.id}
+                    aria-controls={`skill-help-request-${skill.id}`}
+                  >
+                    Request help
+                  </button>
+                )}
+                {requestTarget === skill.id && (
+                  <div className="approved-skill-item__form" id={`skill-help-request-${skill.id}`}>
+                    <HelpRequestForm
+                      helperUid={studentId}
+                      skillId={skill.id}
+                      skillTitle={skill.title}
+                      onClose={() => setRequestTarget(null)}
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="approved-skills-empty">No approved skill listings yet.</p>
+        )}
+      </SectionCard>
     </div>
   )
 }

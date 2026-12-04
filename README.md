@@ -19,10 +19,14 @@ npm run lint
 ## Routes
 
 - `/` — focused landing page
-- `/explore` — searchable demo helper directory
-- `/dashboard` — sample student dashboard
-- `/profile` — sample student profile
-- `/students/:studentId` — individual helper profiles such as `/students/maya`
+- `/explore` — paginated directory of published profiles and approved skill listings
+- `/dashboard` — verified-student dashboard backed by the signed-in student's Firestore profile
+- `/profile` — verified-student profile setup and editing
+- `/students/:studentId` — verified-student published profile and approved skill listings
+- `/skills/new` — verified-student skill submission form
+- `/skills/mine` — verified-student skill management and moderation status
+- `/privacy` — plain-language privacy placeholder
+- `/terms` — plain-language community terms placeholder
 - `/about` — CampusConnect mission and skill-exchange overview
 - `/auth` — login and registration forms on the same route
 
@@ -30,9 +34,11 @@ npm run lint
 
 ## Frontend-only preview
 
-Student profiles and activity remain sample data in `src/data/demoData.js`. Search, category filters, route navigation, password visibility, and form validation work in the browser. When Firebase is not configured, account creation and login remain a clearly labeled preview. When Firebase is configured, the existing auth form can create accounts and sign users in; this phase does not write student profiles to Firestore.
+The home page uses product illustrations rather than sample student records. When Firebase is configured, Explore loads published profiles for verified students in pages of 20 and shows approved skill listings; search and category filters apply to the loaded results. Verified students can submit skill listings for manual review and manage their own pending, approved, or rejected listings. Students can request help from a profile or an approved skill, manage sent and received requests from the dashboard, and report a profile or received request for administrator review. Request participants can accept, decline, complete, or cancel requests according to their role. When Firebase is not configured, account creation and login remain a clearly labeled preview and Firebase-backed routes are unavailable. A verified student without a private `users/{uid}` profile is sent to profile setup; saving creates or updates the private profile and matching `publicProfiles/{uid}` document together. Students can choose whether their public profile appears in Explore. The dashboard and `/profile` use the signed-in student's Firestore data.
 
-Selecting a helper opens `/students/:studentId`. Each profile is looked up by its demo ID from the `helpers` array; unknown IDs show a 404 page. `/profile` stays reserved for the current user's own demo profile.
+Student profile routes show only published Firestore profiles and approved skill listings. Missing or unpublished profiles use the existing not-found page. Explore, the dashboard, student profiles, profile editing, and skill routes require a verified `@student.aiub.edu` account.
+
+The Privacy and Terms pages contain student-project placeholders and must be reviewed before a real launch. Reports currently have no in-app admin queue and must be reviewed through Firebase Console.
 
 ## Firebase foundation (local only)
 
@@ -45,20 +51,17 @@ No Firebase project is selected for production. The checked-in Firebase alias us
 
 The Emulator Suite UI is available at `http://127.0.0.1:4000`; Firestore uses port `8081` to avoid the common `8080` conflict. Do not copy real credentials or a service-account key into `.env.local`. Vite Firebase web configuration is public client configuration, not a server secret.
 
-Firebase authentication distinguishes signed-out, verification-required, verified-student, and ineligible-account states. Unverified accounts can resend their verification email and recheck after clicking its link; the auth context exposes a student `user` only after a verified `@student.aiub.edu` email. Wrap future student-only routes in `RequireVerifiedStudent`; Firestore Rules remain the final protection for database operations. Run `npm run test:auth` to check the verification-state and action logic.
+Before connecting a real Firebase project or enabling GitHub Pages builds, follow [docs/manual-setup.md](docs/manual-setup.md). The dashboard's sent and received help-request queries use composite indexes on `requesterUid + createdAt DESC` and `helperUid + createdAt DESC`; the complete index configuration is in `firestore.indexes.json`.
+
+Firebase authentication distinguishes signed-out, verification-required, verified-student, and ineligible-account states and exposes a loading flag and logout action. Unverified accounts can resend their verification email and recheck after clicking its link; the auth context exposes a student `user` only after a verified `@student.aiub.edu` email. `RequireVerifiedStudent` protects student routes, preserves the requested route through sign-in, and routes verified students through profile setup when needed. `src/firebase/profileService.js` reads and writes student profiles with the Firebase client SDK; Firestore Rules remain the final protection for database operations. Run `npm run test:auth` to check the verification-state and route-return logic.
 
 `firestore.rules` denies access by default, restricts student profile fields, and reserves administrative writes for future trusted server operations. `functions/` is an inert scaffold: it exports no callable or HTTP functions in this phase. No Firebase Console project setup, production deployment, billing change, or admin-role grant has been performed.
 
-### First-admin bootstrap (future phase; not performed)
+### First-admin bootstrap
 
-There is no admin user or bootstrap script in Phase 1. When the admin backend is ready, an authorized project owner should:
+Admin bootstrap is not implemented or performed. See [docs/admin-bootstrap.md](docs/admin-bootstrap.md) for the future-phase security requirements.
 
-1. Confirm the production project ID and enable MFA on the operator account.
-2. Create and verify the intended admin's Firebase Authentication account through the approved institutional process.
-3. Use a reviewed, one-time server-side bootstrap tool from a trusted environment authenticated with Google Cloud Application Default Credentials and least-privilege IAM. The tool must check the exact production project and target UID, set the custom claim, create the active `adminUsers/{uid}` record, and record the bootstrap event.
-4. Verify access, then remove or disable the one-time bootstrap tool. Never grant a role from the browser, through a public callable endpoint, or by committing credentials.
-
-The bootstrap tool will be implemented and reviewed only in a later approved phase. To revoke access, a trusted server-side operation must deactivate the admin record, remove the custom claim, and revoke refresh tokens.
+Skill review is currently manual. See [docs/manual-moderation.md](docs/manual-moderation.md) for the Firebase Console steps.
 
 ## Deploy to GitHub Pages
 
@@ -69,7 +72,7 @@ The `main` branch deploys automatically to [CampusConnect on GitHub Pages](https
 ```text
 src/
   components/   Shared navigation and UI components
-  data/         Clearly labeled sample content
+  data/         Shared skill categories
   pages/        One React component for each route
   App.jsx       Route definitions
   main.jsx      BrowserRouter and React entry point
