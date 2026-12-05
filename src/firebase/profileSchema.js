@@ -75,7 +75,7 @@ export function validateProfileData(profile) {
   if (typeof profile.academicYear !== 'string'
     || profile.academicYear.length > PROFILE_FIELD_LIMITS.academicYear
     || (profile.academicYear.length > 0 && !profile.academicYear.trim())) {
-    errors.academicYear = `Academic year must be ${PROFILE_FIELD_LIMITS.academicYear} characters or fewer.`
+    errors.academicYear = `Semester must be ${PROFILE_FIELD_LIMITS.academicYear} characters or fewer.`
   }
 
   for (const field of ['learningGoals', 'offeredSkills']) {

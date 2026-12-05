@@ -299,7 +299,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.updatedAt == request.time;
-      allow delete: if false;
+      allow delete: if verifiedStudent() && request.auth.uid == userId;
     }
 
     match /publicProfiles/{userId} {
@@ -320,7 +320,7 @@ service cloud.firestore {
           'updatedAt'
         ])
         && validPublicStudentProfile(request.resource.data);
-      allow delete: if false;
+      allow delete: if verifiedStudent() && request.auth.uid == userId;
     }
 
     match /skills/{skillId} {
@@ -347,9 +347,17 @@ service cloud.firestore {
           'updatedAt'
         ])
         && request.resource.data.updatedAt == request.time;
+      allow update: if activeAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'moderationStatus',
+          'updatedAt'
+        ])
+        && request.resource.data.moderationStatus in ['approved', 'rejected']
+        && request.resource.data.updatedAt == request.time;
       allow delete: if verifiedStudent()
         && resource.data.ownerUid == request.auth.uid
         && resource.data.moderationStatus == 'pending';
+      allow delete: if activeAdmin();
     }
 
     match /helpRequests/{requestId} {
@@ -367,7 +375,95 @@ service cloud.firestore {
         || (verifiedStudent()
           && (resource.data.requesterUid == request.auth.uid
             || resource.data.helperUid == request.auth.uid));
-      allow write: if false;
+      allow create: if verifiedStudent()
+        && request.resource.data.requesterUid is string
+        && request.resource.data.helperUid is string
+        && request.resource.data.requesterUid != request.resource.data.helperUid
+        && (request.resource.data.requesterUid == request.auth.uid
+          || request.resource.data.helperUid == request.auth.uid)
+        && exists(/databases/$(database)/documents/helpRequests/$(request.resource.data.requestId))
+        && get(/databases/$(database)/documents/helpRequests/$(request.resource.data.requestId)).data.requesterUid == request.resource.data.requesterUid
+        && get(/databases/$(database)/documents/helpRequests/$(request.resource.data.requestId)).data.helperUid == request.resource.data.helperUid
+        && get(/databases/$(database)/documents/helpRequests/$(request.resource.data.requestId)).data.status == 'accepted'
+        && request.resource.data.scheduledAt is timestamp
+        && request.resource.data.location is string
+        && request.resource.data.location.size() <= 200
+        && request.resource.data.status == 'scheduled'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if verifiedStudent()
+        && (resource.data.requesterUid == request.auth.uid
+          || resource.data.helperUid == request.auth.uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'scheduledAt',
+          'location',
+          'updatedAt'
+        ])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.status in ['scheduled', 'completed', 'cancelled'];
+      allow delete: if false;
+    }
+
+    match /chatMessages/{messageId} {
+      allow read: if activeAdmin()
+        || (verifiedStudent() && exists(/databases/$(database)/documents/helpRequests/$(resource.data.requestId))
+          && (get(/databases/$(database)/documents/helpRequests/$(resource.data.requestId)).data.requesterUid == request.auth.uid
+            || get(/databases/$(database)/documents/helpRequests/$(resource.data.requestId)).data.helperUid == request.auth.uid));
+      allow create: if verifiedStudent()
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.requestId is string
+        && exists(/databases/$(database)/documents/helpRequests/$(request.resource.data.requestId))
+        && (get(/databases/$(database)/documents/helpRequests/$(request.resource.data.requestId)).data.requesterUid == request.auth.uid
+          || get(/databases/$(database)/documents/helpRequests/$(request.resource.data.requestId)).data.helperUid == request.auth.uid)
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 1000
+        && !request.resource.data.text.matches('\\s*')
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if verifiedStudent() && resource.data.recipientUid == request.auth.uid;
+      allow update: if verifiedStudent()
+        && resource.data.recipientUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+      allow create, delete: if false;
+    }
+
+    match /feedback/{feedbackId} {
+      allow read: if verifiedStudent()
+        && (resource.data.requesterUid == request.auth.uid
+          || resource.data.helperUid == request.auth.uid)
+        || activeAdmin();
+      allow create: if verifiedStudent()
+        && request.resource.data.requesterUid == request.auth.uid
+        && exists(/databases/$(database)/documents/helpRequests/$(request.resource.data.requestId))
+        && get(/databases/$(database)/documents/helpRequests/$(request.resource.data.requestId)).data.requesterUid == request.auth.uid
+        && get(/databases/$(database)/documents/helpRequests/$(request.resource.data.requestId)).data.helperUid == request.resource.data.helperUid
+        && get(/databases/$(database)/documents/helpRequests/$(request.resource.data.requestId)).data.status == 'completed'
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 500
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /blockedUsers/{blockId} {
+      allow read: if verifiedStudent()
+        && (resource.data.blockerUid == request.auth.uid
+          || resource.data.blockedUid == request.auth.uid);
+      allow create: if verifiedStudent()
+        && request.resource.data.blockerUid == request.auth.uid
+        && request.resource.data.blockedUid is string
+        && request.resource.data.blockedUid != request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow delete: if verifiedStudent() && resource.data.blockerUid == request.auth.uid;
+      allow update: if false;
     }
 
     match /reports/{reportId} {
@@ -411,7 +507,12 @@ service cloud.firestore {
           'createdAt'
         ])
         && request.resource.data.createdAt == request.time;
-      allow update, delete: if false;
+      allow update: if activeAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status'
+        ])
+        && request.resource.data.status in ['open', 'resolved', 'dismissed'];
+      allow delete: if false;
     }
 
     match /announcements/{announcementId} {

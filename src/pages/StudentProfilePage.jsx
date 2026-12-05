@@ -9,6 +9,7 @@ import { useFirebaseAuth } from '../auth/useFirebaseAuth.js'
 import { getPublicProfile } from '../firebase/profileService.js'
 import { getApprovedSkillsForStudent } from '../firebase/skillService.js'
 import NotFoundPage from './NotFoundPage.jsx'
+import { blockStudent, isStudentBlocked, unblockStudent } from '../firebase/blockService.js'
 
 function getPublicProfileErrorMessage(error) {
   if (error?.code === 'permission-denied') {
@@ -26,6 +27,8 @@ export default function StudentProfilePage() {
   const { user } = useFirebaseAuth()
   const [requestTarget, setRequestTarget] = useState(null)
   const [showReportForm, setShowReportForm] = useState(false)
+  const [isBlocked, setIsBlocked] = useState(false)
+  const [blockNotice, setBlockNotice] = useState('')
   const [result, setResult] = useState({
     key: '',
     status: 'loading',
@@ -85,6 +88,34 @@ export default function StudentProfilePage() {
       isCurrent = false
     }
   }, [requestKey, studentId])
+
+  useEffect(() => {
+    let current = true
+    if (!user?.uid || user.uid === studentId) return undefined
+    isStudentBlocked(user, studentId)
+      .then((blocked) => {
+        if (current) setIsBlocked(blocked)
+      })
+      .catch(() => {})
+    return () => { current = false }
+  }, [studentId, user])
+
+  async function handleBlockToggle() {
+    setBlockNotice('')
+    try {
+      if (isBlocked) {
+        await unblockStudent(user, studentId)
+        setIsBlocked(false)
+        setBlockNotice('Student unblocked.')
+      } else {
+        await blockStudent(user, studentId)
+        setIsBlocked(true)
+        setBlockNotice('Student blocked.')
+      }
+    } catch (error) {
+      setBlockNotice(error.message || 'Could not update blocked users.')
+    }
+  }
 
   if (result.key !== requestKey) {
     return (
@@ -157,12 +188,20 @@ export default function StudentProfilePage() {
                 >
                   Report
                 </button>
+                <button
+                  className="button button--outline"
+                  type="button"
+                  onClick={handleBlockToggle}
+                >
+                  {isBlocked ? 'Unblock' : 'Block'}
+                </button>
               </>
             )}
             <Link className="button button--outline" to="/explore"><Icon name="search" size={16} /> Explore helpers</Link>
           </>
         )}
       />
+      {blockNotice && <p className="profile-form-notice" role="status">{blockNotice}</p>}
       {requestTarget === '' && (
         <div id="general-help-request">
           <HelpRequestForm helperUid={studentId} onClose={() => setRequestTarget(null)} />

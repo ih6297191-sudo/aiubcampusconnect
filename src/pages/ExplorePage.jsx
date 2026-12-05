@@ -166,7 +166,7 @@ export default function ExplorePage() {
           initials: getProfileInitials(profile.displayName),
           tone: 'blue',
           program: profile.department || 'AIUB Student',
-          year: profile.academicYear || 'Year not added',
+          year: profile.academicYear || 'Semester not added',
           headline: skills.length
             ? `Ready to share ${skills[0]} with a fellow student.`
             : 'Open to connecting with fellow AIUB students.',

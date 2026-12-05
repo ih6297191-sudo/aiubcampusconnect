@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ReportForm from './ReportForm.jsx'
+import RequestCollaboration from './RequestCollaboration.jsx'
 import { transitionHelpRequest } from '../firebase/helpRequestService.js'
 
 function getErrorMessage(error) {
@@ -149,6 +150,7 @@ export default function HelpRequestCard({ request, direction, user, onRequestUpd
           onClose={() => setShowReportForm(false)}
         />
       )}
+      <RequestCollaboration request={request} user={user} />
       {errorMessage && <p className="form-message form-message--error" role="alert">{errorMessage}</p>}
       {successMessage && <p className="form-message form-message--success" role="status">{successMessage}</p>}
     </article>
