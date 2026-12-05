@@ -155,6 +155,7 @@ function Header() {
 }
 
 function Footer() {
+  const developerPortfolioUrl = 'https://ih6297191-sudo.github.io/portfolio/'
   return (
     <footer className="site-footer">
       <div className="site-footer__main content-width">
@@ -181,7 +182,17 @@ function Footer() {
         </div>
       </div>
       <div className="site-footer__bottom content-width">
-        <span>© {new Date().getFullYear()} CampusConnect · AIUB student community</span>
+        <span>
+          © {new Date().getFullYear()} CampusConnect · Developed by{' '}
+          <a
+            href={developerPortfolioUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Visit ISMAIL SIDDIQUEE's portfolio"
+          >
+            ISMAIL SIDDIQUEE
+          </a>
+        </span>
         <span>Give Help. Get Help. Grow Together.</span>
       </div>
     </footer>

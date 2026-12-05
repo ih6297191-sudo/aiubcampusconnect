@@ -23,6 +23,14 @@ function validateForm(form, mode) {
   const errors = {}
   const email = form.email.trim()
 
+  if (mode === 'reset') {
+    if (!email) errors.email = 'Enter your AIUB student email.'
+    else if (!/^[^\s@]+@student\.aiub\.edu$/i.test(email)) {
+      errors.email = 'Use your institutional @student.aiub.edu email address.'
+    }
+    return errors
+  }
+
   if (mode === 'register' && form.name.trim().length < 2) {
     errors.name = 'Enter your full name.'
   } else if (mode === 'register' && form.name.trim().length > 80) {
@@ -117,8 +125,10 @@ export default function AuthPage() {
     resendVerificationEmail,
     recheckEmailVerification,
     signOut,
+    sendPasswordReset,
   } = useFirebaseAuth()
   const isRegister = mode === 'register'
+  const isReset = mode === 'reset'
 
   function updateField(event) {
     const { name, value } = event.target
@@ -161,7 +171,11 @@ export default function AuthPage() {
 
     setIsSubmitting(true)
     try {
-      if (isRegister) {
+      if (isReset) {
+        await sendPasswordReset(form.email.trim())
+        setNotice('Password reset instructions have been sent to your AIUB email.')
+        setNoticeType('info')
+      } else if (isRegister) {
         await register(form.email.trim(), form.password, form.name.trim())
         setNotice('Account created. Check your AIUB email to verify it. Your profile will be set up after verification.')
       } else {
@@ -354,9 +368,13 @@ export default function AuthPage() {
               </div>
             ) : (
               <>
-                <h2>{isRegister ? 'Join your community' : 'Welcome back'}</h2>
+                <h2>{isReset ? 'Reset your password' : isRegister ? 'Join your community' : 'Welcome back'}</h2>
                 <p className="auth-subtitle">
-                  {isRegister ? 'Create a student profile to start sharing skills.' : 'Log in to continue learning with your campus.'}
+                  {isReset
+                    ? 'Enter your AIUB email and we will send you a password reset link.'
+                    : isRegister
+                      ? 'Create a student profile to start sharing skills.'
+                      : 'Log in to continue learning with your campus.'}
                 </p>
                 <form className="auth-form" noValidate onSubmit={handleSubmit}>
                   {isRegister && (
@@ -381,7 +399,7 @@ export default function AuthPage() {
                     placeholder="you@student.aiub.edu"
                     autoComplete="email"
                   />
-                  <AuthField
+                  {!isReset && <AuthField
                     id={`${mode}-password`}
                     label="Password"
                     value={form.password}
@@ -391,7 +409,7 @@ export default function AuthPage() {
                     placeholder={isRegister ? 'At least 8 characters' : 'Enter your password'}
                     autoComplete={isRegister ? 'new-password' : 'current-password'}
                     suffix={passwordSuffix(showPassword, () => setShowPassword((visible) => !visible))}
-                  />
+                  />}
                   {isRegister && (
                     <AuthField
                       id="register-confirmPassword"
@@ -423,15 +441,31 @@ export default function AuthPage() {
                     </p>
                   )}
                   <button className="button button--primary auth-submit" type="submit" disabled={isSubmitting}>
-                    {isRegister ? 'Create student account' : 'Log in'} <Icon name="arrow" size={17} />
+                    {isReset ? 'Send reset link' : isRegister ? 'Create student account' : 'Log in'} <Icon name="arrow" size={17} />
                   </button>
+                  {!isRegister && !isReset && (
+                    <button
+                      className="auth-verification-switch"
+                      type="button"
+                      onClick={() => switchMode('reset')}
+                    >
+                      Forgot your password?
+                    </button>
+                  )}
+                  {isReset && (
+                    <button className="auth-verification-switch" type="button" onClick={() => switchMode('login')}>
+                      Back to log in
+                    </button>
+                  )}
                 </form>
-                <p className="auth-switch">
-                  {isRegister ? 'Already part of CampusConnect?' : 'New to CampusConnect?'}
-                  <button type="button" onClick={() => switchMode(isRegister ? 'login' : 'register')}>
-                    {isRegister ? 'Log in' : 'Create an account'}
-                  </button>
-                </p>
+                {!isReset && (
+                  <p className="auth-switch">
+                    {isRegister ? 'Already part of CampusConnect?' : 'New to CampusConnect?'}
+                    <button type="button" onClick={() => switchMode(isRegister ? 'login' : 'register')}>
+                      {isRegister ? 'Log in' : 'Create an account'}
+                    </button>
+                  </p>
+                )}
               </>
             )}
           </div>

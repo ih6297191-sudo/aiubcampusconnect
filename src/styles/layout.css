@@ -444,6 +444,17 @@
   font-weight: 600;
 }
 
+.site-footer__bottom a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.site-footer__bottom a:hover {
+  color: var(--blue);
+  text-decoration: underline;
+}
+
 @media (max-width: 919px) {
   .profile-menu {
     width: 100%;

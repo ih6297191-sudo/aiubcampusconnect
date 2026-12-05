@@ -90,6 +90,25 @@ export function FirebaseAuthProvider({ children }) {
     applyFirebaseUser(null)
   }
 
+  async function sendPasswordReset(email) {
+    if (!isFirebaseConfigured) throw new Error(firebaseConfigError || 'Firebase is not configured.')
+    const { sendFirebasePasswordReset } = await import('../firebase/auth.js')
+    await sendFirebasePasswordReset(email)
+  }
+
+  async function changePassword(currentPassword, newPassword) {
+    if (!firebaseUser) throw new Error('Sign in before changing your password.')
+    const { changeFirebasePassword } = await import('../firebase/auth.js')
+    await changeFirebasePassword(firebaseUser, currentPassword, newPassword)
+  }
+
+  async function deleteAccount(currentPassword) {
+    if (!firebaseUser) throw new Error('Sign in before deleting your account.')
+    const { deleteFirebaseAccount } = await import('../firebase/auth.js')
+    await deleteFirebaseAccount(firebaseUser, currentPassword)
+    applyFirebaseUser(null)
+  }
+
   const isVerifiedStudent = isVerifiedStudentState(authState)
   const value = {
     user: isVerifiedStudent ? firebaseUser : null,
@@ -104,6 +123,9 @@ export function FirebaseAuthProvider({ children }) {
     resendVerificationEmail,
     recheckEmailVerification,
     signOut,
+    sendPasswordReset,
+    changePassword,
+    deleteAccount,
   }
 
   return <FirebaseAuthContext.Provider value={value}>{children}</FirebaseAuthContext.Provider>

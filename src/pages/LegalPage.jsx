@@ -11,13 +11,13 @@ const LEGAL_CONTENT = {
       {
         title: 'Information we collect',
         paragraphs: [
-          'When you create an account or profile, we collect your name, AIUB student email address, department, academic year, learning goals, and skills you offer. Help requests and reports you submit are also stored so the peer-learning service can work and administrators can respond to safety concerns.',
+          'When you create an account or profile, we collect your name, AIUB student email address, department, semester, learning goals, and skills you offer. Help requests and reports you submit are also stored so the peer-learning service can work and administrators can respond to safety concerns.',
         ],
       },
       {
         title: 'How information is used',
         paragraphs: [
-          'Your account details are used to verify eligibility and provide your account. If you choose to publish your profile, your name, department, academic year, and offered skills can appear in Explore to other verified students. Private profile details are available to you and authorized administrators.',
+          'Your account details are used to verify eligibility and provide your account. If you choose to publish your profile, your name, department, semester, and offered skills can appear in Explore to other verified students. Private profile details are available to you and authorized administrators.',
           'Help-request details are visible to the students involved in that request and authorized administrators. Reports are available to administrators for review.',
         ],
       },

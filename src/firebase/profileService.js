@@ -82,6 +82,25 @@ export async function saveMyProfile(user, profileData, database) {
   return getMyProfile(user, firestore)
 }
 
+export async function deleteMyProfileData(user, database) {
+  requireVerifiedStudent(user)
+  const firestore = requireDatabase(await resolveDatabase(database))
+  const batch = writeBatch(firestore)
+  batch.delete(doc(firestore, 'users', user.uid))
+  batch.delete(doc(firestore, 'publicProfiles', user.uid))
+
+  const ownedSkills = await getDocs(query(
+    collection(firestore, 'skills'),
+    where('ownerUid', '==', user.uid),
+  ))
+  for (const skill of ownedSkills.docs) {
+    if (skill.data().moderationStatus === 'pending') {
+      batch.delete(skill.ref)
+    }
+  }
+  await batch.commit()
+}
+
 export async function getPublicProfile(studentId, database) {
   if (typeof studentId !== 'string' || studentId.length === 0) {
     throw new Error('A student ID is required to load a public profile.')

@@ -76,6 +76,21 @@ export async function createHelpRequest(user, form, database) {
   const skillId = form.skillId || ''
   const normalizedForm = normalizeHelpRequest(form)
   const firestore = requireDatabase(await resolveDatabase(database))
+  const [outgoingBlocks, incomingBlocks] = await Promise.all([
+    getDocs(query(
+      collection(firestore, 'blockedUsers'),
+      where('blockerUid', '==', user.uid),
+      where('blockedUid', '==', form.helperUid),
+    )),
+    getDocs(query(
+      collection(firestore, 'blockedUsers'),
+      where('blockerUid', '==', form.helperUid),
+      where('blockedUid', '==', user.uid),
+    )),
+  ])
+  if (!outgoingBlocks.empty || !incomingBlocks.empty) {
+    throw new Error('This request cannot be sent because one of the students has blocked the other.')
+  }
   const requestReference = await addDoc(collection(firestore, 'helpRequests'), {
     requesterUid: user.uid,
     helperUid: form.helperUid,

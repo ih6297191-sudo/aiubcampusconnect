@@ -5,11 +5,10 @@ import { getProfileInitials } from '../firebase/profileSchema.js'
 export default function ProfileView({
   profile,
   visibility = 'private',
-  isSaved = true,
 }) {
   const displayName = profile.displayName || profile.name || 'AIUB Student'
   const department = profile.department || profile.program || 'Department not added'
-  const academicYear = profile.academicYear || profile.year || 'Academic year not added'
+  const semester = profile.academicYear || profile.year || 'Semester not added'
   const offeredSkills = profile.offeredSkills || profile.skills || []
   const learningGoals = profile.learningGoals || []
   const isPublic = visibility === 'public'
@@ -27,18 +26,10 @@ export default function ProfileView({
             <Icon name="shield" size={14} /> {isPublic ? 'AIUB STUDENT' : 'PRIVATE STUDENT PROFILE'}
           </span>
           <h2>{displayName}</h2>
-          <p>{department} <span>·</span> {academicYear}</p>
+          <p>{department} <span>·</span> {semester}</p>
           {!isPublic && profile.email && (
             <span className="profile-location"><Icon name="mail" size={14} /> {profile.email}</span>
           )}
-        </div>
-        <div className="profile-hero__actions">
-          <span className="profile-visibility">
-            <i /> {isPublic || profile.published ? 'Visible in Explore' : 'Only visible to you'}
-          </span>
-          <span className="profile-view__note">
-            {isPublic ? 'Student profile' : isSaved ? 'Saved privately' : 'Profile setup'}
-          </span>
         </div>
       </section>
 

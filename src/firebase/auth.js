@@ -1,12 +1,17 @@
 import {
   connectAuthEmulator,
   createUserWithEmailAndPassword,
+  deleteUser,
+  EmailAuthProvider,
   getAuth,
   onAuthStateChanged,
   reload,
+  reauthenticateWithCredential,
+  sendPasswordResetEmail,
   sendEmailVerification,
   signInWithEmailAndPassword,
   signOut,
+  updatePassword,
   updateProfile,
 } from 'firebase/auth'
 import { getFirebaseApp } from './client.js'
@@ -60,4 +65,31 @@ export function recheckFirebaseEmailVerification(user) {
 export async function signOutFirebaseAccount() {
   if (!auth) throw new Error('Firebase is not configured.')
   await signOut(auth)
+}
+
+export async function sendFirebasePasswordReset(email) {
+  if (!auth) throw new Error('Firebase is not configured.')
+  if (!/^[^\s@]+@student\.aiub\.edu$/i.test(email || '')) {
+    throw new Error('Use your verified @student.aiub.edu email address.')
+  }
+  await sendPasswordResetEmail(auth, email)
+}
+
+export async function changeFirebasePassword(user, currentPassword, newPassword) {
+  if (!auth || !user) throw new Error('Sign in before changing your password.')
+  if (!currentPassword) throw new Error('Enter your current password.')
+  if (typeof newPassword !== 'string' || newPassword.length < 8) {
+    throw new Error('Choose a new password with at least 8 characters.')
+  }
+  const credential = EmailAuthProvider.credential(user.email, currentPassword)
+  await reauthenticateWithCredential(user, credential)
+  await updatePassword(user, newPassword)
+}
+
+export async function deleteFirebaseAccount(user, currentPassword) {
+  if (!auth || !user) throw new Error('Sign in before deleting your account.')
+  if (!currentPassword) throw new Error('Enter your password to confirm account deletion.')
+  const credential = EmailAuthProvider.credential(user.email, currentPassword)
+  await reauthenticateWithCredential(user, credential)
+  await deleteUser(user)
 }

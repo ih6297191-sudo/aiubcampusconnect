@@ -7,6 +7,7 @@ import { useFirebaseAuth } from '../auth/useFirebaseAuth.js'
 import { getProfileInitials } from '../firebase/profileSchema.js'
 import { getMyProfile, getPublicProfile } from '../firebase/profileService.js'
 import { getMyHelpRequests } from '../firebase/helpRequestService.js'
+import { getMyNotifications, markNotificationRead } from '../firebase/notificationService.js'
 
 function getDashboardErrorMessage(error) {
   if (error?.code === 'permission-denied') {
@@ -59,6 +60,8 @@ export default function DashboardPage() {
   const [requestTab, setRequestTab] = useState('sent')
   const [requestRetryCount, setRequestRetryCount] = useState(0)
   const [requestResult, setRequestResult] = useState({ key: '', requests: [], error: '' })
+  const [notifications, setNotifications] = useState([])
+  const [notificationError, setNotificationError] = useState('')
 
   const loadProfile = useCallback(async (isCurrent = () => true) => {
     setIsLoading(true)
@@ -130,6 +133,30 @@ export default function DashboardPage() {
     }
   }, [requestKey, requestTab, user])
 
+  useEffect(() => {
+    let isCurrent = true
+    if (!user) return undefined
+    getMyNotifications(user)
+      .then((items) => {
+        if (isCurrent) setNotifications(items)
+      })
+      .catch((error) => {
+        if (isCurrent) setNotificationError(getHelpRequestErrorMessage(error))
+      })
+    return () => { isCurrent = false }
+  }, [user])
+
+  async function markRead(notificationId) {
+    try {
+      await markNotificationRead(user, notificationId)
+      setNotifications((items) => items.map((item) => (
+        item.id === notificationId ? { ...item, read: true } : item
+      )))
+    } catch (error) {
+      setNotificationError(getHelpRequestErrorMessage(error))
+    }
+  }
+
   function updateRequest(requestId, updates) {
     setRequestResult((current) => ({
       ...current,
@@ -176,7 +203,7 @@ export default function DashboardPage() {
               <Avatar initials={getProfileInitials(profile.displayName)} tone="blue" size="large" />
               <div>
                 <strong>{profile.displayName}</strong>
-                <span>{profile.department || 'Department not added'} · {profile.academicYear || 'Academic year not added'}</span>
+                <span>{profile.department || 'Department not added'} · {profile.academicYear || 'Semester not added'}</span>
                 <small>{user?.email}</small>
               </div>
               <span className={`dashboard-profile-visibility${profile.published ? ' dashboard-profile-visibility--public' : ''}`}>
@@ -301,6 +328,26 @@ export default function DashboardPage() {
           </SectionCard>
         </div>
         <aside className="dashboard-column dashboard-sidebar">
+          <SectionCard title="Notifications">
+            {notificationError
+              ? <p className="profile-page-error" role="alert">{notificationError}</p>
+              : notifications.length === 0
+                ? <p>No notifications yet.</p>
+                : notifications.slice(0, 8).map((notification) => (
+                    <div className="notification-item" key={notification.id}>
+                      <p>{notification.message || 'CampusConnect activity update'}</p>
+                      {!notification.read && (
+                        <button
+                          className="button button--outline button--small"
+                          type="button"
+                          onClick={() => markRead(notification.id)}
+                        >
+                          Mark read
+                        </button>
+                      )}
+                    </div>
+                  ))}
+          </SectionCard>
           <SectionCard
             title="Skills"
             action={<Link className="subtle-link" to="/skills/mine">My skills <Icon name="arrow" size={14} /></Link>}

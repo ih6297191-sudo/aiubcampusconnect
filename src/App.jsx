@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom'
 import './App.css'
 import RequireVerifiedStudent from './auth/RequireVerifiedStudent.jsx'
+import RequireAdmin from './auth/RequireAdmin.jsx'
 import SiteLayout from './components/SiteLayout.jsx'
 import AboutPage from './pages/AboutPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
@@ -13,6 +14,7 @@ import NewSkillPage from './pages/NewSkillPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import StudentProfilePage from './pages/StudentProfilePage.jsx'
+import AdminPage from './pages/AdminPage.jsx'
 
 export default function App() {
   return (
@@ -41,6 +43,14 @@ export default function App() {
             <RequireVerifiedStudent>
               <ProfilePage />
             </RequireVerifiedStudent>
+          )}
+        />
+        <Route
+          path="admin"
+          element={(
+            <RequireAdmin>
+              <AdminPage />
+            </RequireAdmin>
           )}
         />
         <Route

@@ -11,7 +11,7 @@ import {
   profileFormToData,
   validateProfileData,
 } from '../firebase/profileSchema.js'
-import { getMyProfile, saveMyProfile } from '../firebase/profileService.js'
+import { deleteMyProfileData, getMyProfile, saveMyProfile } from '../firebase/profileService.js'
 
 function getProfileErrorMessage(error) {
   if (error?.code === 'permission-denied') {
@@ -34,6 +34,7 @@ function ProfileField({
   multiline = false,
   maxLength,
   required = false,
+  type = 'text',
 }) {
   const Field = multiline ? 'textarea' : 'input'
   return (
@@ -42,7 +43,7 @@ function ProfileField({
       <Field
         id={id}
         name={id}
-        type={multiline ? undefined : 'text'}
+        type={multiline ? undefined : type}
         value={value}
         onChange={onChange}
         maxLength={maxLength}
@@ -70,7 +71,7 @@ function ProfileLoading() {
 }
 
 export default function ProfilePage() {
-  const { user } = useFirebaseAuth()
+  const { user, changePassword, deleteAccount, signOut } = useFirebaseAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const [profile, setProfile] = useState(null)
@@ -89,6 +90,11 @@ export default function ProfilePage() {
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [saveNotice, setSaveNotice] = useState('')
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [securityError, setSecurityError] = useState('')
+  const [securityNotice, setSecurityNotice] = useState('')
+  const [isSecurityBusy, setIsSecurityBusy] = useState(false)
 
   const loadProfile = useCallback(async (isCurrent = () => true) => {
     setIsLoading(true)
@@ -160,6 +166,41 @@ export default function ProfilePage() {
     }
   }
 
+  async function handlePasswordChange(event) {
+    event.preventDefault()
+    setSecurityError('')
+    setSecurityNotice('')
+    setIsSecurityBusy(true)
+    try {
+      await changePassword(currentPassword, newPassword)
+      setCurrentPassword('')
+      setNewPassword('')
+      setSecurityNotice('Your password was changed.')
+    } catch (error) {
+      setSecurityError(error?.message || 'Could not change your password.')
+    } finally {
+      setIsSecurityBusy(false)
+    }
+  }
+
+  async function handleDeleteAccount() {
+    if (!window.confirm('Delete your CampusConnect account? This cannot be undone.')) return
+    const password = window.prompt('Enter your password to confirm account deletion:')
+    if (!password) return
+    setSecurityError('')
+    setSecurityNotice('')
+    setIsSecurityBusy(true)
+    try {
+      await deleteMyProfileData(user)
+      await deleteAccount(password)
+      await signOut()
+      navigate('/', { replace: true })
+    } catch (error) {
+      setSecurityError(error?.message || 'Could not delete your account.')
+      setIsSecurityBusy(false)
+    }
+  }
+
   if (isLoading) return <ProfileLoading />
 
   if (loadError || !profile) {
@@ -185,11 +226,11 @@ export default function ProfilePage() {
   return (
     <div className="page-wrap content-width">
       <PageHeading
-        eyebrow={isNew ? 'PROFILE SETUP' : 'STUDENT PROFILE'}
-        title={isNew ? 'Set up your profile' : 'A little about you'}
+        eyebrow={isNew ? 'PROFILE SETUP' : 'WELCOME TO CAMPUSCONNECT'}
+        title={isNew ? 'Set up your profile' : `Welcome, ${profile.displayName || 'Student'}`}
         description={isNew
           ? 'Add a few details so you can join your campus learning community.'
-          : 'Keep your learning goals and the skills you can share up to date.'}
+          : 'Keep your profile, learning goals, and the skills you can share up to date.'}
         actions={<Link className="button button--outline" to="/explore"><Icon name="search" size={16} /> Explore helpers</Link>}
       />
 
@@ -197,7 +238,7 @@ export default function ProfilePage() {
 
       <SectionCard title={isNew ? 'Profile details' : 'Edit profile'}>
         <p className="profile-edit-intro">
-          Your email address is verified by AIUB and cannot be changed here. Your private profile is visible only to you.
+          Your email address is verified by AIUB and cannot be changed here.
         </p>
         <form className="profile-edit-form" noValidate onSubmit={handleSubmit}>
           <div className="profile-edit-grid">
@@ -220,7 +261,7 @@ export default function ProfilePage() {
             />
             <ProfileField
               id="academicYear"
-              label="Academic year"
+              label="Semester"
               value={form.academicYear}
               onChange={handleChange}
               error={fieldErrors.academicYear}
@@ -260,6 +301,47 @@ export default function ProfilePage() {
           <div className="profile-edit-actions">
             <button className="button button--primary" type="submit" disabled={isSaving}>
               {isSaving ? 'Saving profile...' : isNew ? 'Create profile' : 'Save profile'}
+            </button>
+          </div>
+        </form>
+      </SectionCard>
+
+      <SectionCard title="Account security">
+        <form className="profile-edit-form" noValidate onSubmit={handlePasswordChange}>
+          <div className="profile-edit-grid">
+            <ProfileField
+              id="currentPassword"
+              label="Current password"
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+              type="password"
+              maxLength={128}
+              required
+            />
+            <ProfileField
+              id="newPassword"
+              label="New password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              type="password"
+              hint="Use at least 8 characters."
+              maxLength={128}
+              required
+            />
+          </div>
+          {securityError && <p className="profile-form-notice profile-form-notice--error" role="alert">{securityError}</p>}
+          {securityNotice && <p className="profile-form-notice" role="status">{securityNotice}</p>}
+          <div className="profile-edit-actions">
+            <button className="button button--outline" type="submit" disabled={isSecurityBusy}>
+              {isSecurityBusy ? 'Updating...' : 'Change password'}
+            </button>
+            <button
+              className="button button--outline button--small"
+              type="button"
+              onClick={handleDeleteAccount}
+              disabled={isSecurityBusy}
+            >
+              Delete account
             </button>
           </div>
         </form>
