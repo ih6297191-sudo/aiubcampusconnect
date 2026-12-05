@@ -58,9 +58,9 @@ function Header() {
     { to: '/explore', label: 'Explore helpers' },
     { to: '/messages', label: 'Messages', icon: 'message', unreadKey: 'messages' },
     { to: '/notifications', label: 'Notifications', icon: 'bell', unreadKey: 'notifications' },
+    { to: '/profile', label: 'Profile' },
     ...(isVerifiedStudent
       ? [
-          { to: '/profile', label: 'Profile' },
           { to: '/dashboard', label: 'Dashboard' },
           { to: '/help-requests', label: 'Help requests' },
         ]
