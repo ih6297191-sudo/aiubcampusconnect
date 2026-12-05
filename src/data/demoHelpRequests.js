@@ -1,7 +1,7 @@
 export const DEMO_STUDENT = Object.freeze({
   id: 'demo-student',
-  name: 'Ismail Siddiquee',
-  initials: 'IS',
+  name: 'Alex Example',
+  initials: 'AE',
   program: 'Computer Science',
   semester: 'Semester 7',
 })
