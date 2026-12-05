@@ -5,9 +5,12 @@ import RequireAdmin from './auth/RequireAdmin.jsx'
 import SiteLayout from './components/SiteLayout.jsx'
 import AboutPage from './pages/AboutPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
+import ComingSoonPage from './pages/ComingSoonPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
+import DashboardHomePage from './pages/DashboardHomePage.jsx'
 import ExplorePage from './pages/ExplorePage.jsx'
 import HomePage from './pages/HomePage.jsx'
+import HelpRequestsPage from './pages/HelpRequestsPage.jsx'
 import LegalPage from './pages/LegalPage.jsx'
 import MySkillsPage from './pages/MySkillsPage.jsx'
 import NewSkillPage from './pages/NewSkillPage.jsx'
@@ -20,14 +23,14 @@ export default function App() {
   return (
     <Routes>
       <Route element={<SiteLayout />}>
-        <Route index element={<HomePage />} />
+        <Route index element={<DashboardHomePage />} />
+        <Route path="welcome" element={<HomePage />} />
+        <Route path="help-requests" element={<HelpRequestsPage />} />
+        <Route path="messages" element={<ComingSoonPage section="Messages" />} />
+        <Route path="notifications" element={<ComingSoonPage section="Notifications" />} />
         <Route
           path="explore"
-          element={(
-            <RequireVerifiedStudent>
-              <ExplorePage />
-            </RequireVerifiedStudent>
-          )}
+          element={<ExplorePage />}
         />
         <Route
           path="dashboard"

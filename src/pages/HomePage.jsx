@@ -62,7 +62,14 @@ export default function HomePage() {
             </h1>
             <p>Find a study partner, share a skill, and make campus learning feel a little more human.</p>
             <div className="home-hero__actions">
-              <Link className="button button--primary" to="/explore">Find a helper <Icon name="arrow" size={17} /></Link>
+              <Link
+                className="button button--primary"
+                to="/explore"
+                title="Choose a helper to create a request"
+              >
+                Create Help Request <Icon name="arrow" size={17} />
+              </Link>
+              <Link className="button button--outline" to="/help-requests">Help Requests</Link>
               <Link className="button button--outline" to="/skills/new">Offer your skills</Link>
             </div>
             <div className="home-hero__reassurance">

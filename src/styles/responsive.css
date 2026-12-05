@@ -74,16 +74,12 @@
   }
 
   .directory-toolbar {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .filter-row {
-    overflow: visible;
-    flex-wrap: wrap;
-  }
-
-  .filter-count {
-    margin-left: auto;
+    overflow-x: auto;
+    flex-wrap: nowrap;
   }
 
   .helper-grid {
@@ -246,6 +242,14 @@
 }
 
 @media (min-width: 920px) {
+  .site-layout {
+    padding-bottom: 0;
+  }
+
+  .mobile-bottom-nav {
+    display: none;
+  }
+
   .content-width {
     width: min(1160px, calc(100% - 80px));
   }
@@ -282,8 +286,13 @@
   }
 
   .primary-nav__links a {
+    gap: 14px;
     padding: 8px 0;
     font-size: 11px;
+  }
+
+  .primary-nav__links .nav-unread-badge {
+    right: -5px;
   }
 
   .primary-nav__actions {
@@ -386,8 +395,8 @@
     padding: 19px;
   }
 
-  .helper-profile-card__headline {
-    min-height: 32px;
+  .helper-profile-card__bio {
+    min-height: 58px;
   }
 
   .dashboard-layout {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import HelpRequestForm from '../components/HelpRequestForm.jsx'
 import ProfileView from '../components/ProfileView.jsx'
@@ -24,8 +24,11 @@ function getPublicProfileErrorMessage(error) {
 
 export default function StudentProfilePage() {
   const { studentId } = useParams()
+  const location = useLocation()
   const { user } = useFirebaseAuth()
-  const [requestTarget, setRequestTarget] = useState(null)
+  const [requestTarget, setRequestTarget] = useState(() => (
+    location.state?.openHelpRequest ? '' : null
+  ))
   const [showReportForm, setShowReportForm] = useState(false)
   const [isBlocked, setIsBlocked] = useState(false)
   const [blockNotice, setBlockNotice] = useState('')

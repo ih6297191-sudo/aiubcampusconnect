@@ -2,7 +2,34 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom'
 import { AUTH_STATES } from '../auth/authState.js'
 import { useFirebaseAuth } from '../auth/useFirebaseAuth.js'
+import { DEMO_UNREAD_COUNTS, formatUnreadCount } from '../data/demoUnreadCounts.js'
 import Icon from './Icon.jsx'
+
+function getNavigationAriaLabel(item) {
+  const count = item.unreadKey ? DEMO_UNREAD_COUNTS[item.unreadKey] : 0
+  if (count < 1) return item.label
+
+  const noun = item.unreadKey === 'messages' ? 'message' : 'notification'
+  return `${item.label}, ${count} unread ${noun}${count === 1 ? '' : 's'}`
+}
+
+function NavigationLinkContent({ item }) {
+  const unreadCount = item.unreadKey ? DEMO_UNREAD_COUNTS[item.unreadKey] : 0
+
+  return (
+    <>
+      {item.icon && (
+        <span className="nav-icon-with-badge" aria-hidden="true">
+          <Icon name={item.icon} size={20} />
+          {unreadCount > 0 && (
+            <span className="nav-unread-badge">{formatUnreadCount(unreadCount)}</span>
+          )}
+        </span>
+      )}
+      <span className="nav-item-label">{item.label}</span>
+    </>
+  )
+}
 
 function Brand({ inverse = false }) {
   return (
@@ -29,11 +56,13 @@ function Header() {
   const navigate = useNavigate()
   const links = [
     { to: '/explore', label: 'Explore helpers' },
+    { to: '/messages', label: 'Messages', icon: 'message', unreadKey: 'messages' },
+    { to: '/notifications', label: 'Notifications', icon: 'bell', unreadKey: 'notifications' },
     ...(isVerifiedStudent
       ? [
+          { to: '/profile', label: 'Profile' },
           { to: '/dashboard', label: 'Dashboard' },
-          { to: '/dashboard#help-requests', label: 'Help requests' },
-          { to: '/profile', label: 'My Profile' },
+          { to: '/help-requests', label: 'Help requests' },
         ]
       : []),
     { to: '/about', label: 'About' },
@@ -84,9 +113,10 @@ function Header() {
                 key={link.to}
                 to={link.to}
                 className={({ isActive }) => (isActive || (link.to === '/explore' && studentProfileMatch) ? 'active' : undefined)}
+                aria-label={getNavigationAriaLabel(link)}
                 onClick={closeMenu}
               >
-                {link.label}
+                <NavigationLinkContent item={link} />
               </NavLink>
             ))}
           </div>
@@ -199,12 +229,44 @@ function Footer() {
   )
 }
 
+function MobileBottomNav() {
+  const studentProfileMatch = useMatch('/students/:studentId')
+  const items = [
+    { to: '/', label: 'Home', icon: 'home', end: true },
+    { to: '/explore', label: 'Explore', icon: 'compass', activeOnStudentProfile: true },
+    { to: '/messages', label: 'Messages', icon: 'message', end: true, unreadKey: 'messages' },
+    { to: '/notifications', label: 'Notifications', icon: 'bell', end: true, unreadKey: 'notifications' },
+    { to: '/profile', label: 'Profile', icon: 'user', end: true },
+  ]
+
+  return (
+    <nav className="mobile-bottom-nav" aria-label="Primary mobile navigation">
+      {items.map((item) => (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end={item.end}
+          aria-label={getNavigationAriaLabel(item)}
+          className={({ isActive }) => (
+            isActive || (item.activeOnStudentProfile && studentProfileMatch)
+              ? 'mobile-bottom-nav__link mobile-bottom-nav__link--active'
+              : 'mobile-bottom-nav__link'
+          )}
+        >
+          <NavigationLinkContent item={item} />
+        </NavLink>
+      ))}
+    </nav>
+  )
+}
+
 export default function SiteLayout() {
   return (
-    <>
+    <div className="site-layout">
       <Header />
       <main className="site-main"><Outlet /></main>
       <Footer />
-    </>
+      <MobileBottomNav />
+    </div>
   )
 }
