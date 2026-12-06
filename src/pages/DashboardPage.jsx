@@ -9,6 +9,13 @@ import { getMyProfile, getPublicProfile } from '../firebase/profileService.js'
 import { getMyHelpRequests } from '../firebase/helpRequestService.js'
 import { getMyNotifications, markNotificationRead } from '../firebase/notificationService.js'
 
+function getGreeting() {
+  const hour = new Date().getHours()
+  if (hour >= 5 && hour < 12) return 'Good morning'
+  if (hour >= 12 && hour < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
 function getDashboardErrorMessage(error) {
   if (error?.code === 'permission-denied') {
     return 'Firestore denied access. Confirm your AIUB email is verified and try again.'
@@ -184,12 +191,13 @@ export default function DashboardPage() {
 
   const completion = getProfileCompletion(profile)
   const name = profile.displayName?.trim() || 'student'
+  const greeting = getGreeting()
 
   return (
     <div className="page-wrap content-width">
       <PageHeading
         eyebrow="YOUR CAMPUS SPACE"
-        title={`Welcome, ${name}`}
+        title={`${greeting}, ${name}`}
         description="A quick look at your CampusConnect profile and the next ways to take part."
         actions={<Link className="button button--primary" to="/explore"><Icon name="search" size={16} /> Find a helper</Link>}
       />

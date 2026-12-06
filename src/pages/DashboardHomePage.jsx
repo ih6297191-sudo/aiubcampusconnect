@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import { Avatar, DemoNotice, PageHeading, SkillTag } from '../components/UI.jsx'
+import { useFirebaseAuth } from '../auth/useFirebaseAuth.js'
 import { DEMO_HELPERS } from '../data/demoHelpers.js'
 import { DEMO_UNREAD_COUNTS, formatUnreadCount } from '../data/demoUnreadCounts.js'
 import {
@@ -11,6 +12,13 @@ import {
   DEMO_RECENT_ACTIVITY,
   DEMO_STUDENT,
 } from '../data/demoDashboard.js'
+
+function getGreeting() {
+  const hour = new Date().getHours()
+  if (hour >= 5 && hour < 12) return 'Good morning'
+  if (hour >= 12 && hour < 17) return 'Good afternoon'
+  return 'Good evening'
+}
 
 function RequestStatus({ status }) {
   return (
@@ -68,19 +76,23 @@ function HelperCard({ helper }) {
 }
 
 export default function DashboardHomePage() {
+  const { user } = useFirebaseAuth()
   const [showSkillsPlaceholder, setShowSkillsPlaceholder] = useState(false)
   const [expandedRequest, setExpandedRequest] = useState('')
   const unreadNotifications = DEMO_UNREAD_COUNTS.notifications
+  const greeting = getGreeting()
+  const studentName = user?.displayName?.trim() || user?.email?.split('@')[0] || DEMO_STUDENT.name
+  const initials = studentName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) || DEMO_STUDENT.initials
 
   return (
     <div className="page-wrap content-width dashboard-home">
       <PageHeading
         eyebrow="YOUR CAMPUSCONNECT DASHBOARD"
-        title={`Good morning, ${DEMO_STUDENT.name}`}
+        title={`${greeting}, ${studentName}`}
         description="Ready to learn something new today?"
         actions={(
           <div className="dashboard-welcome-actions">
-            <Avatar initials={DEMO_STUDENT.initials} tone="blue" size="large" />
+            <Avatar initials={initials} tone="blue" size="large" />
             <Link
               className="dashboard-notification-link"
               to="/notifications"
