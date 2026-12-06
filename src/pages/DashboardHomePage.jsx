@@ -81,14 +81,15 @@ export default function DashboardHomePage() {
   const [expandedRequest, setExpandedRequest] = useState('')
   const unreadNotifications = DEMO_UNREAD_COUNTS.notifications
   const greeting = getGreeting()
-  const studentName = user?.displayName?.trim() || user?.email?.split('@')[0] || DEMO_STUDENT.name
-  const initials = studentName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) || DEMO_STUDENT.initials
+  const studentName = user?.displayName?.trim() || user?.email?.split('@')[0] || 'Welcome'
+  const initials = user ? studentName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) || DEMO_STUDENT.initials : 'CC'
+  const titleText = user ? `${greeting}, ${studentName}` : 'Welcome to CampusConnect'
 
   return (
     <div className="page-wrap content-width dashboard-home">
       <PageHeading
         eyebrow="YOUR CAMPUSCONNECT DASHBOARD"
-        title={`${greeting}, ${studentName}`}
+        title={titleText}
         description="Ready to learn something new today?"
         actions={(
           <div className="dashboard-welcome-actions">

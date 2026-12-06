@@ -257,10 +257,6 @@ export default function ExplorePage() {
           </>
         )}
       />
-      <div className="demo-profiles-notice" role="note">
-        <Icon name="sparkles" size={17} />
-        <p><strong>Demo profiles are sample data only.</strong> They are not real registered AIUB students. Live verified profiles are marked separately.</p>
-      </div>
       <div className="directory-toolbar">
         <label className="search-field">
           <Icon name="search" size={19} />
