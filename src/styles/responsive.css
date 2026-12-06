@@ -571,6 +571,20 @@
   }
 }
 
+@media (max-width: 919px) {
+  .profile-menu__options {
+    position: fixed;
+    top: auto;
+    right: 16px;
+    bottom: 76px;
+    left: 16px;
+    width: auto;
+    max-height: 50vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
 @media (min-width: 920px) {
   .directory-skeleton-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -580,4 +594,5 @@
     max-width: 760px;
   }
 }
+
 

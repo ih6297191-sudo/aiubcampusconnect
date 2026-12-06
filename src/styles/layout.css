@@ -99,11 +99,15 @@
   top: calc(100% - 1px);
   right: 0;
   left: 0;
-  display: block;
+  display: flex;
+  flex-direction: column;
   visibility: hidden;
+  max-height: calc(100vh - 70px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   opacity: 0;
   pointer-events: none;
-  padding: 11px 20px 20px;
+  padding: 11px 20px 28px;
   border-top: 1px solid #eef1f6;
   background: #fff;
   box-shadow: 0 18px 24px rgb(21 40 77 / 10%);

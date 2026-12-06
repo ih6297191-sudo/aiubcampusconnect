@@ -12,6 +12,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -1078,3 +1079,53 @@ test('verified students can create, update, and read student ratings under secur
   }))
 })
 
+test('verified students can read their own notifications and mark them read, but cannot read or query another student notifications', async () => {
+  const student1 = verifiedStudent('student-1')
+  const student2 = verifiedStudent('student-2')
+  const ctx1 = testEnv.authenticatedContext(student1.uid, {
+    email: student1.email,
+    email_verified: true,
+  })
+  const ctx2 = testEnv.authenticatedContext(student2.uid, {
+    email: student2.email,
+    email_verified: true,
+  })
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'notifications/notif-1'), {
+      recipientUid: 'student-1',
+      message: 'Your help request was accepted',
+      read: false,
+      createdAt: new Date(),
+    })
+    await setDoc(doc(context.firestore(), 'notifications/notif-2'), {
+      recipientUid: 'student-2',
+      message: 'You received feedback',
+      read: false,
+      createdAt: new Date(),
+    })
+  })
+
+  // Student 1 can read own notification
+  await assertSucceeds(getDoc(doc(ctx1.firestore(), 'notifications/notif-1')))
+  // Student 1 can mark own notification read
+  await assertSucceeds(updateDoc(doc(ctx1.firestore(), 'notifications/notif-1'), {
+    read: true,
+  }))
+  // Student 1 cannot read student 2's notification
+  await assertFails(getDoc(doc(ctx1.firestore(), 'notifications/notif-2')))
+
+  // Student 1 cannot query notifications belonging to student 2
+  await assertFails(getDocs(query(
+    collection(ctx1.firestore(), 'notifications'),
+    where('recipientUid', '==', 'student-2'),
+    orderBy('createdAt', 'desc'),
+  )))
+
+  // Student 1 query for own notifications succeeds
+  await assertSucceeds(getDocs(query(
+    collection(ctx1.firestore(), 'notifications'),
+    where('recipientUid', '==', 'student-1'),
+    orderBy('createdAt', 'desc'),
+  )))
+})
