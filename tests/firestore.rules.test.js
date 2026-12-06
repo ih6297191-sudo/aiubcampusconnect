@@ -1012,3 +1012,69 @@ test('active admins cannot read private user documents or list users', async () 
     action: 'manual-write',
   }))
 })
+
+test('verified students can create, update, and read student ratings under security constraints', async () => {
+  const rater = verifiedStudent('rater-1')
+  const raterContext = testEnv.authenticatedContext(rater.uid, {
+    email: rater.email,
+    email_verified: true,
+  })
+  const ratingRef = doc(raterContext.firestore(), 'studentRatings/target-1_rater-1')
+
+  // Valid rating creation
+  await assertSucceeds(setDoc(ratingRef, {
+    targetStudentUid: 'target-1',
+    raterUid: rater.uid,
+    ratingValue: 5,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }))
+
+  // Valid rating update by original rater
+  await assertSucceeds(updateDoc(ratingRef, {
+    ratingValue: 4,
+    updatedAt: serverTimestamp(),
+  }))
+
+  // Self-rating rejection
+  const selfRatingRef = doc(raterContext.firestore(), 'studentRatings/rater-1_rater-1')
+  await assertFails(setDoc(selfRatingRef, {
+    targetStudentUid: 'rater-1',
+    raterUid: rater.uid,
+    ratingValue: 5,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }))
+
+  // Invalid rating value rejection (out of bounds)
+  const invalidRatingRef = doc(raterContext.firestore(), 'studentRatings/target-1_rater-2')
+  await assertFails(setDoc(invalidRatingRef, {
+    targetStudentUid: 'target-1',
+    raterUid: rater.uid,
+    ratingValue: 6,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }))
+
+  // Unauthorized update (different rater updating rater-1's rating)
+  const otherRater = verifiedStudent('rater-2')
+  const otherContext = testEnv.authenticatedContext(otherRater.uid, {
+    email: otherRater.email,
+    email_verified: true,
+  })
+  const otherRatingRef = doc(otherContext.firestore(), 'studentRatings/target-1_rater-1')
+  await assertFails(updateDoc(otherRatingRef, {
+    ratingValue: 1,
+    updatedAt: serverTimestamp(),
+  }))
+
+  // Client write to ratingSummaries rejection
+  const summaryRef = doc(raterContext.firestore(), 'ratingSummaries/target-1')
+  await assertFails(setDoc(summaryRef, {
+    averageRating: 5.0,
+    ratingCount: 1,
+    totalScore: 5,
+    updatedAt: serverTimestamp(),
+  }))
+})
+

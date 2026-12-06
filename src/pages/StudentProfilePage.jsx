@@ -10,6 +10,7 @@ import { getPublicProfile } from '../firebase/profileService.js'
 import { getApprovedSkillsForStudent } from '../firebase/skillService.js'
 import NotFoundPage from './NotFoundPage.jsx'
 import { blockStudent, isStudentBlocked, unblockStudent } from '../firebase/blockService.js'
+import StudentRatingSection from '../components/StudentRatingSection.jsx'
 
 function getPublicProfileErrorMessage(error) {
   if (error?.code === 'permission-denied') {
@@ -216,6 +217,7 @@ export default function StudentProfilePage() {
         </div>
       )}
       <ProfileView profile={result.profile} visibility="public" />
+      <StudentRatingSection studentUid={studentId} />
       <SectionCard title="Approved skills">
         {approvedSkills.length > 0 ? (
           <div className="approved-skills-list">

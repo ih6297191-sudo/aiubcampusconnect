@@ -1,0 +1,154 @@
+.student-rating-section {
+  margin-top: 14px;
+}
+
+.rating-summary-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #384964;
+  font-size: 13px;
+}
+
+.rating-summary-badge__stars {
+  color: #c18b33;
+}
+
+.rating-summary-badge__stars svg {
+  fill: #f5d17c;
+}
+
+.rating-summary-badge strong {
+  color: #1f2e49;
+  font-size: 15px;
+}
+
+.rating-summary-badge__empty {
+  color: #7b889c;
+  font-size: 12px;
+  font-style: italic;
+}
+
+.rating-loading {
+  color: #7b889c;
+  font-size: 12px;
+  padding: 12px 0;
+}
+
+.rating-notice {
+  padding: 12px 14px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.rating-notice--auth {
+  color: #38527a;
+  background: #f0f5fc;
+  border: 1px solid #d5e3f7;
+}
+
+.rating-notice--warning {
+  color: #8c5b23;
+  background: #fdf7ec;
+  border: 1px solid #f6e6cd;
+}
+
+.rating-notice--info {
+  color: #4a625a;
+  background: #f2f7f5;
+  border: 1px solid #d9e6e0;
+}
+
+.rating-form {
+  display: grid;
+  gap: 12px;
+}
+
+.rating-form__prompt span {
+  color: #41516a;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.rating-stars-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rating-star-btn {
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  color: #cbd5e1;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.rating-star-btn svg {
+  fill: transparent;
+  transition: fill 0.15s ease, color 0.15s ease;
+}
+
+.rating-star-btn:hover,
+.rating-star-btn--active {
+  color: #d99b26;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.rating-star-btn:hover svg,
+.rating-star-btn--active svg {
+  fill: #fbbf24;
+}
+
+.rating-star-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.rating-stars-label {
+  margin-left: 8px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rating-message {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.rating-message--error {
+  color: #a23c3c;
+  background: #fff6f6;
+  border: 1px solid #f0d7d7;
+}
+
+.rating-message--success {
+  color: #2e6951;
+  background: #f1f9f5;
+  border: 1px solid #d2eae0;
+}
+
+.rating-form__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.rating-existing-badge {
+  color: #64748b;
+  font-size: 11px;
+  font-style: italic;
+}

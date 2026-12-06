@@ -520,6 +520,63 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /studentRatings/{ratingId} {
+      allow read: if verifiedStudent();
+      allow create: if verifiedStudent()
+        && request.resource.data.keys().hasAll([
+          'targetStudentUid',
+          'raterUid',
+          'ratingValue',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'targetStudentUid',
+          'raterUid',
+          'ratingValue',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.raterUid == request.auth.uid
+        && request.resource.data.targetStudentUid is string
+        && request.resource.data.targetStudentUid.size() > 0
+        && request.resource.data.targetStudentUid != request.auth.uid
+        && request.resource.data.ratingValue is int
+        && request.resource.data.ratingValue >= 1
+        && request.resource.data.ratingValue <= 5
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if verifiedStudent()
+        && resource.data.raterUid == request.auth.uid
+        && request.resource.data.raterUid == resource.data.raterUid
+        && request.resource.data.targetStudentUid == resource.data.targetStudentUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.keys().hasAll([
+          'targetStudentUid',
+          'raterUid',
+          'ratingValue',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'targetStudentUid',
+          'raterUid',
+          'ratingValue',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.ratingValue is int
+        && request.resource.data.ratingValue >= 1
+        && request.resource.data.ratingValue <= 5
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if verifiedStudent() && resource.data.raterUid == request.auth.uid;
+    }
+
+    match /ratingSummaries/{studentUid} {
+      allow read: if verifiedStudent();
+      allow write: if false;
+    }
+
     match /adminUsers/{userId} {
       allow get: if activeAdmin()
         || (signedIn() && request.auth.uid == userId && request.auth.token.admin == true);
