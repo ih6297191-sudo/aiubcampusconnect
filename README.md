@@ -1,80 +1,139 @@
 # CampusConnect
 
-A React and Vite frontend concept for an AIUB student peer-learning and skill-exchange community.
-Visit CampusConnect: https://ih6297191-sudo.github.io/aiubcampusconnect/
+A student-focused peer-learning and skill-exchange platform built for the AIUB student community. CampusConnect helps verified students discover one another, publish skills, request help, and build academic connections through a single web application.
 
-## Run the project
+**Live website:** https://ih6297191-sudo.github.io/aiubcampusconnect/
+
+## Overview
+
+CampusConnect is built with React and Vite, with Firebase services supporting student authentication and application data. Students can create and manage profiles, explore published student profiles and approved skill listings, and interact through help requests.
+
+The application is designed around AIUB student accounts. Access to student-only areas is restricted to verified email addresses using the `@student.aiub.edu` domain.
+
+## Key features
+
+- Student registration and sign-in with email verification
+- Protected routes for verified AIUB students
+- Student profile creation, editing, and public visibility preferences
+- Explore directory with published profiles, search, and category filters
+- Skill listing submission and management with moderation status
+- Help requests between students, including request status management
+- Profile and request reporting for administrator review
+- Responsive interface for desktop and mobile screens
+
+Some moderation and administration workflows remain manual. The Privacy and Terms pages contain project placeholders and should be reviewed before broader public use.
+
+## Technology stack
+
+- **Frontend:** React, JavaScript, Vite, React Router
+- **Backend services:** Firebase Authentication and Cloud Firestore
+- **Quality checks:** ESLint and Node.js test runner
+- **Deployment:** GitHub Pages with GitHub Actions
+
+## Getting started
+
+### Requirements
+
+- Node.js and npm
+- Git
+
+### Install and run locally
 
 ```bash
+git clone https://github.com/ih6297191-sudo/aiubcampusconnect.git
+cd aiubcampusconnect
 npm install
 npm run dev
 ```
 
-Open the local address printed by Vite. To check a production build and code style:
+Open the local URL printed by Vite.
+
+### Build and lint
 
 ```bash
 npm run build
 npm run lint
 ```
 
-## Routes
+### Run tests
 
-- `/` — focused landing page
-- `/explore` — paginated directory of published profiles and approved skill listings
-- `/dashboard` — verified-student dashboard backed by the signed-in student's Firestore profile
-- `/profile` — verified-student profile setup and editing
-- `/students/:studentId` — verified-student published profile and approved skill listings
-- `/skills/new` — verified-student skill submission form
-- `/skills/mine` — verified-student skill management and moderation status
-- `/privacy` — plain-language privacy placeholder
-- `/terms` — plain-language community terms placeholder
-- `/about` — CampusConnect mission and skill-exchange overview
-- `/auth` — login and registration forms on the same route
+```bash
+npm run test:auth
+npm run test:rules
+```
 
-`src/main.jsx` wraps the application in `BrowserRouter`. `src/App.jsx` maps browser paths to page components, and `SiteLayout` provides the shared navigation and footer for the main product pages. The authentication page has its own split-screen layout.
+The Firestore rules test starts the Firebase Emulator Suite for the test run. For interactive local emulator testing, use two terminals:
 
-## Frontend-only preview
+```bash
+npm run emulators
+npm run dev
+```
 
-The home page uses product illustrations rather than sample student records. When Firebase is configured, Explore loads published profiles for verified students in pages of 20 and shows approved skill listings; search and category filters apply to the loaded results. Verified students can submit skill listings for manual review and manage their own pending, approved, or rejected listings. Students can request help from a profile or an approved skill, manage sent and received requests from the dashboard, and report a profile or received request for administrator review. Request participants can accept, decline, complete, or cancel requests according to their role. When Firebase is not configured, account creation and login remain a clearly labeled preview and Firebase-backed routes are unavailable. A verified student without a private `users/{uid}` profile is sent to profile setup; saving creates or updates the private profile and matching `publicProfiles/{uid}` document together. Students can choose whether their public profile appears in Explore. The dashboard and `/profile` use the signed-in student's Firestore data.
+The emulator configuration uses Authentication on port `9099`, Firestore on port `8081`, Functions on port `5001`, and the Emulator UI on port `4000`.
 
-Student profile routes show only published Firestore profiles and approved skill listings. Missing or unpublished profiles use the existing not-found page. Explore, the dashboard, student profiles, profile editing, and skill routes require a verified `@student.aiub.edu` account.
+## Firebase configuration
 
-The Privacy and Terms pages contain student-project placeholders and must be reviewed before a real launch. Reports currently have no in-app admin queue and must be reviewed through Firebase Console.
+The application uses Firebase client configuration supplied through environment variables. For local development, create a `.env.local` file based on `.env.example` and provide the appropriate Firebase web app values. Do not commit `.env.local`, service-account keys, or other private credentials.
 
-## Firebase foundation (local only)
+The checked-in `.firebaserc` default alias is `demo-campusconnect`, which is intended for local emulator workflows. It is not the production Firebase project. Production project selection and web configuration are managed separately from this committed alias; verify the target project before running any Firebase deployment command.
 
-No Firebase project is selected for production. The checked-in Firebase alias uses the emulator-only project ID `demo-campusconnect`.
+Firestore security rules and composite index definitions are maintained in `firestore.rules` and `firestore.indexes.json`. The client-side application uses Firebase SDK access, while Firestore Rules enforce database permissions.
 
-1. Install dependencies with `npm install`.
-2. Copy `.env.example` to `.env.local`. The example values are placeholders for local emulators, not a real Firebase project.
-3. Run `npm run test:rules`. This command starts the Firestore emulator for the tests and shuts it down afterward.
-4. For interactive testing, run `npm run emulators` in one terminal and `npm run dev` in another. The auth form connects to the local Authentication emulator when configured.
+## Application routes
 
-The Emulator Suite UI is available at `http://127.0.0.1:4000`; Firestore uses port `8081` to avoid the common `8080` conflict. Do not copy real credentials or a service-account key into `.env.local`. Vite Firebase web configuration is public client configuration, not a server secret.
+| Route | Purpose |
+|---|---|
+| `/` | Landing page |
+| `/auth` | Login and registration |
+| `/explore` | Browse published student profiles and approved skill listings |
+| `/dashboard` | Verified-student dashboard |
+| `/profile` | Create and edit the signed-in student's profile |
+| `/students/:studentId` | View a published student profile |
+| `/skills/new` | Submit a skill listing |
+| `/skills/mine` | Manage submitted skill listings |
+| `/about` | Project mission and overview |
+| `/privacy` | Privacy information placeholder |
+| `/terms` | Community terms placeholder |
 
-Before connecting a real Firebase project or enabling GitHub Pages builds, follow [docs/manual-setup.md](docs/manual-setup.md). The dashboard's sent and received help-request queries use composite indexes on `requesterUid + createdAt DESC` and `helperUid + createdAt DESC`; the complete index configuration is in `firestore.indexes.json`.
+Student-only routes require a verified `@student.aiub.edu` account. A verified student who has not completed profile setup is directed to create their profile.
 
-Firebase authentication distinguishes signed-out, verification-required, verified-student, and ineligible-account states and exposes a loading flag and logout action. Unverified accounts can resend their verification email and recheck after clicking its link; the auth context exposes a student `user` only after a verified `@student.aiub.edu` email. `RequireVerifiedStudent` protects student routes, preserves the requested route through sign-in, and routes verified students through profile setup when needed. `src/firebase/profileService.js` reads and writes student profiles with the Firebase client SDK; Firestore Rules remain the final protection for database operations. Run `npm run test:auth` to check the verification-state and route-return logic.
+## Current limitations
 
-`firestore.rules` denies access by default, restricts student profile fields, and reserves administrative writes for future trusted server operations. `functions/` is an inert scaffold: it exports no callable or HTTP functions in this phase. No Firebase Console project setup, production deployment, billing change, or admin-role grant has been performed.
+- Skill listing approval and rejection are handled manually.
+- Submitted reports do not yet have an in-app administrator review queue; they require review through Firebase Console.
+- First-admin bootstrap and secure administrator role assignment are not implemented as a self-service workflow.
+- Privacy and Terms content is placeholder material and needs review before real-world launch.
 
-### First-admin bootstrap
+These limitations are documented so that users and contributors can distinguish implemented student features from workflows that still need administrative setup.
 
-Admin bootstrap is not implemented or performed. See [docs/admin-bootstrap.md](docs/admin-bootstrap.md) for the future-phase security requirements.
+## Deployment
 
-Skill review is currently manual. See [docs/manual-moderation.md](docs/manual-moderation.md) for the Firebase Console steps.
+The `main` branch is deployed to GitHub Pages through the workflow in `.github/workflows/deploy.yml`.
 
-## Deploy to GitHub Pages
+Live site: https://ih6297191-sudo.github.io/aiubcampusconnect/
 
-The `main` branch deploys automatically to [CampusConnect on GitHub Pages](https://ih6297191-sudo.github.io/aiubcampusconnect/) using the workflow in `.github/workflows/deploy.yml`. The workflow publishes the built app shell as GitHub Pages' 404 fallback so direct links and refreshed nested routes continue to work. The Pages deployment source must be set to **GitHub Actions** in the repository settings.
+The GitHub Pages source should be set to **GitHub Actions**. The deployment workflow builds the Vite application and publishes the generated site.
 
 ## Project structure
 
 ```text
 src/
   components/   Shared navigation and UI components
-  data/         Shared skill categories
-  pages/        One React component for each route
+  data/         Shared skill categories and data
+  pages/        Page components for application routes
   App.jsx       Route definitions
-  main.jsx      BrowserRouter and React entry point
+  main.jsx      React entry point and BrowserRouter
+
+functions/      Firebase Functions workspace/scaffold
+tests/          Authentication and Firestore rules tests
+docs/           Project setup and operational documentation
+public/         Static assets
 ```
+
+## Contributing
+
+Before submitting changes, run the build, lint, and relevant tests. Keep Firebase credentials and private configuration out of commits.
+
+## Developer
+
+Developed as an academic project by an AIUB Computer Science and Engineering student.
