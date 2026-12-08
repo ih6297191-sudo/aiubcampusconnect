@@ -1,7 +1,7 @@
 # CampusConnect
 
 A React and Vite frontend concept for an AIUB student peer-learning and skill-exchange community.
-Visit CampusConnect](https://ih6297191-sudo.github.io/aiubcampusconnect/
+Visit CampusConnect: https://ih6297191-sudo.github.io/aiubcampusconnect/
 
 ## Run the project
 
